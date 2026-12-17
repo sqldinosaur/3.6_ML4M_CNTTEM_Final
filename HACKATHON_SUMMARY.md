@@ -256,6 +256,6 @@ With the literature protocol detector (outer wall edge, inner wall minima, Scher
 
 **Hackathon:** Microscopy Hackathon 3 | **Challenge:** 3.6  
 **Team:** Dinesh Krishnakumar, Sritej Kumbar — TU Darmstadt  
-**Repository:** `github.com/sqldinosaur/CNT_TEM_1`  
+**Repository:** `github.com/sqldinosaur/3.6_ML4M_CNTTEM_Final`  
 **Dates:** December 15–17, 2026  
 **Evaluation:** 3 seeds, 25 specimens, real simulator, 43 tests

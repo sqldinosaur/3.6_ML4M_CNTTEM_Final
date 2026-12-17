@@ -578,7 +578,7 @@ def summary_story():
             P("<b>Next, in order.</b> Weight each detection by its detection probability to remove the selection "
               "bias the support-film result exposes, raise recall above 22%, build a fair survey-and-target "
               "baseline, then validate on real TEM data and the encrypted test set. Code, reports and raw results: "
-              "<link href='https://github.com/sqldinosaur/CNT_TEM_1' color='#00616E'><u>github.com/sqldinosaur/CNT_TEM_1</u></link> "
+              "<link href='https://github.com/sqldinosaur/3.6_ML4M_CNTTEM_Final' color='#00616E'><u>github.com/sqldinosaur/3.6_ML4M_CNTTEM_Final</u></link> "
               "\u00b7 43 passing tests \u00b7 40-page full report, 6-page protocol report, 6-page artifact study.",
               "box_body"),
         ],

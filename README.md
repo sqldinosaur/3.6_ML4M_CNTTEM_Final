@@ -168,7 +168,7 @@ Data:
 ---
 
 **Hackathon:** December 15–17, 2026  
-**Repository:** `github.com/sqldinosaur/CNT_TEM_1`  
+**Repository:** `github.com/sqldinosaur/3.6_ML4M_CNTTEM_Final`  
 **Evaluation:** 3 seeds, 25 specimens, real simulator, 43 unit tests
 
 ---
