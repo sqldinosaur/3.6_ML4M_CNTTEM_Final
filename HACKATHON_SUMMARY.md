@@ -1,6 +1,6 @@
 # Hackathon Summary: Autonomous TEM Challenge 3.6
 
-**Team:** Dinesh Krishnakumar, Sritej K  
+**Team:** Dinesh Krishnakumar, Sritej Kumbar — TU Darmstadt  
 **Challenge:** Estimate carbon nanotube diameter distributions from 12 camera frames per specimen  
 **Method:** Reactor-log prior + autonomous imaging agent  
 **Result (updated with the literature protocol detector):** the Bayesian imaging update now beats the prior significantly — mean W1 **0.383 nm** vs **0.437 nm** over 3 seeds × 25 specimens (paired difference −0.054 nm, 95% CI −0.111 to −0.012).
@@ -255,7 +255,7 @@ With the literature protocol detector (outer wall edge, inner wall minima, Scher
 ---
 
 **Hackathon:** Microscopy Hackathon 3 | **Challenge:** 3.6  
-**Team:** Dinesh Krishnakumar, Sritej K  
+**Team:** Dinesh Krishnakumar, Sritej Kumbar — TU Darmstadt  
 **Repository:** `github.com/sqldinosaur/CNT_TEM_1`  
 **Dates:** December 15–17, 2026  
 **Evaluation:** 3 seeds, 25 specimens, real simulator, 43 tests

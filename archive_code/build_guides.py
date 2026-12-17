@@ -169,8 +169,9 @@ def footer(canvas, doc):
     canvas.line(MARGIN, y + 2.4 * mm, PAGE_W - MARGIN, y + 2.4 * mm)
     canvas.setFont("Helvetica", 7.2)
     canvas.setFillColor(GREY)
-    canvas.drawString(MARGIN, y, "Microscopy Hackathon 3  ·  Challenge 3.6  ·  Autonomous TEM CNT characterisation")
-    canvas.drawRightString(PAGE_W - MARGIN, y, f"Dinesh Krishnakumar  ·  Sritej K  ·  Page {doc.page} of 2")
+    canvas.drawString(MARGIN, y, "Microscopy Hackathon 3  ·  Challenge 3.6")
+    canvas.drawCentredString(PAGE_W / 2, y, "Dinesh Krishnakumar  ·  Sritej Kumbar  ·  TU Darmstadt")
+    canvas.drawRightString(PAGE_W - MARGIN, y, f"Page {doc.page} of 2")
     canvas.restoreState()
 
 
@@ -208,7 +209,7 @@ def hero_banner():
           "accurate carbon-nanotube diameter distributions.", "banner_sub"),
     ]
     right = [
-        P("Dinesh Krishnakumar<br/>Sritej K", "banner_team"),
+        P("Dinesh Krishnakumar<br/>Sritej Kumbar", "banner_team"),
     ]
     inner = Table([[left, right]], colWidths=[CONTENT_W * 0.77, CONTENT_W * 0.23])
     inner.setStyle(TableStyle([
@@ -429,12 +430,10 @@ def profile_panel():
           "11.1\u201312.0 nm on S2 (true inner 11.02). The beam crosses most carbon just inside the inner wall.", "bullet_small"),
         B("<b>The outer wall sits at the outer edge of the dark band,</b> next to the bright Fresnel "
           "fringe: edge-to-edge came within ~0.3 nm of the true outer diameter in 13 of 14 frames.", "bullet_small"),
-        B("<b>Defocus alone did not fix the legacy detector:</b> it under-read at every defocus "
-          "(0.5\u20131.3 nm on S3; 1.3\u20133.5 nm on S2), and strong underfocus added spurious "
-          "1.7\u20135 nm fringe-pair detections.", "bullet_small"),
-        P("This diagnosis directly motivated the protocol: read the outer edge next to the Fresnel "
-          "fringe, stay near Scherzer defocus, and keep the legacy detector available via "
-          "<i>--detector legacy</i>.", "body_small"),
+        B("<b>Defocus alone did not fix the legacy detector:</b> it under-read at every defocus (0.5\u20133.5 nm) "
+          "and strong underfocus added spurious 1.7\u20135 nm fringe-pair detections.", "bullet_small"),
+        P("This diagnosis motivated the protocol: read the outer edge next to the Fresnel fringe and stay "
+          "near Scherzer defocus.", "body_small"),
     ]
     right = [
         figure("summary_profile.png", width_mm=70),
@@ -442,8 +441,8 @@ def profile_panel():
     # Use paragraphs/tables for left and image for right
     left_cell = left
     right_cell = [Image(str(VIS / "summary_profile.png"),
-                        width=70 * mm,
-                        height=70 * mm * ImageReader(str(VIS / "summary_profile.png")).getSize()[1]
+                        width=64 * mm,
+                        height=64 * mm * ImageReader(str(VIS / "summary_profile.png")).getSize()[1]
                         / ImageReader(str(VIS / "summary_profile.png")).getSize()[0])]
     t = Table([[left_cell, right_cell]], colWidths=[CONTENT_W * 0.59, CONTENT_W * 0.41])
     t.setStyle(TableStyle([
@@ -526,25 +525,30 @@ def summary_story():
     st += [spacer(1.6)]
 
     st += [profile_panel(), spacer(2.4)]
+    st += [P("Four artifacts that corrupt a diameter \u2014 seen in the simulator", "section_small")]
+    st += [figure("summary_artifacts.png",
+                  "Specimens S1 and S3, read by the detector on every frame: overfocus triples the reading, dose "
+                  "shifts it +2% and adds noise (80 kV is flat over 96 s), film grain hides the thinnest tube, and "
+                  "5.7\u00b0 of tilt loses it entirely.",
+                  width_mm=CONTENT_W / mm)]
+    st += [spacer(2.4)]
+
 
     left = [
         P("Detector-alone validation", "section_small"),
         validation_table(),
         Spacer(1, 1.2 * mm),
-        P("Same 99 training frames (33 specimens \u00d7 3) at Scherzer defocus, matched to simulator "
-          "truth. Check pass rates on matched protocol detections: straight 100%, FFT 90.3%, "
-          "suspended 70.8%, all three 64.6%, mean confidence 0.94.", "body_small"),
+        P("Same 99 training frames at Scherzer defocus, matched to simulator truth. Protocol check pass rates: "
+          "straight 100%, FFT 90.3%, suspended 70.8%, all three 64.6%; mean confidence 0.94.", "body_small"),
     ]
     right = [
         P("End-to-end 3-seed result", "section_small"),
         endtoend_table(),
         Spacer(1, 1.2 * mm),
-        P(f"Paired differences vs prior: Bayesian <b>{pp['mean_delta_nm']:+.3f} nm</b> "
-          f"({pp['ci95_nm'][0]:+.3f} to {pp['ci95_nm'][1]:+.3f}); CDF {cp['mean_delta_nm']:+.3f} nm "
-          f"({cp['ci95_nm'][0]:+.3f} to {cp['ci95_nm'][1]:+.3f}); fixed {fp['mean_delta_nm']:+.3f} nm "
-          f"({fp['ci95_nm'][0]:+.3f} to {fp['ci95_nm'][1]:+.3f}). "
-          f"Bayesian minus CDF: {pc['mean_delta_nm']:+.3f} nm "
-          f"({pc['ci95_nm'][0]:+.3f} to {pc['ci95_nm'][1]:+.3f}).", "body_small"),
+        P(f"Paired vs prior: Bayesian <b>{pp['mean_delta_nm']:+.3f} nm</b> ({pp['ci95_nm'][0]:+.3f} to "
+          f"{pp['ci95_nm'][1]:+.3f}); CDF {cp['mean_delta_nm']:+.3f}; fixed {fp['mean_delta_nm']:+.3f}. "
+          f"Bayesian minus CDF {pc['mean_delta_nm']:+.3f} nm ({pc['ci95_nm'][0]:+.3f} to "
+          f"{pc['ci95_nm'][1]:+.3f}).", "body_small"),
     ]
     two_tables = Table([[left, right]], colWidths=[CONTENT_W * 0.49, CONTENT_W * 0.51])
     two_tables.setStyle(TableStyle([
@@ -556,50 +560,32 @@ def summary_story():
         ("TOPPADDING", (0, 0), (-1, -1), 0),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
-    st += [two_tables, spacer(2.4)]
+    st += [two_tables, spacer(2.6)]
 
-    # Rigour + dataset insight + deliverables
-    rigor = box(
-        "Rigour, caveats and what the numbers mean",
+    conclusion = box(
+        "Conclusion: what is established, and what is not",
         [
-            P("<b>Paired statistics.</b> 3 seeds \u00d7 25 held-out specimens; paired bootstrap resamples "
-              "the 25 seed-averaged specimen differences. The protocol run compares the bundled "
-              "protocol + Scherzer optics against the stored legacy baseline; step 3 isolates the "
-              "detector alone on identical frames.", "box_body"),
-            Spacer(1, 0.8 * mm),
-            P("<b>Honest limits.</b> The gain over the prior is modest (~12% of its mean error; 8/25 "
-              "specimens worse, 2 tied) and rests on internal held-out W1, not a new organiser "
-              "encrypted-set score. 24% of active runs find no tube; recall is slightly lower "
-              "(21.9% vs 24.1%); selection bias is not yet corrected; the fixed baseline is not a "
-              "strong survey-and-target protocol; all results are from the simulator.", "box_body"),
-            Spacer(1, 0.8 * mm),
-            P("<b>Dataset forensics.</b> Across all 58 public files the main diameter is exactly "
-              "0.85 \u00d7 catalyst size and the double-wall partner is exactly 1.35\u00d7 below 2.5 nm. "
-              "The split difference is temperature (18/25 eval runs hotter, up to 1,090 \u00b0C), "
-              "raising thin-tube bundling (mean share 0.79 vs 0.64) without changing the scored "
-              "diameters. Real CVD data would not obey these rules exactly.", "box_body"),
+            P("<b>Established.</b> A reactor-log prior does most of the work for free, and a measurement rule taken "
+              "from the TEM literature — not a fitted correction — is what makes imaging pay. Both detectors "
+              "were compared on identical frames, and the end-to-end gain was measured over 3 seeds × 25 held-out "
+              "specimens with paired intervals that exclude zero.", "box_body"),
+            Spacer(1, 0.9 * mm),
+            P("<b>Not established.</b> The gain over the prior is modest and 8 of 25 specimens still get worse; the "
+              "score is our held-out W1, not an organiser encrypted-set result; thin tubes that are never detected "
+              "are still missing from the distribution; and the simulator's generator rules are exact in a way real "
+              "CVD data would not be.", "box_body"),
+            Spacer(1, 0.9 * mm),
+            P("<b>Next, in order.</b> Weight each detection by its detection probability to remove the selection "
+              "bias the support-film result exposes, raise recall above 22%, build a fair survey-and-target "
+              "baseline, then validate on real TEM data and the encrypted test set. Code, reports and raw results: "
+              "<link href='https://github.com/sqldinosaur/CNT_TEM_1' color='#00616E'><u>github.com/sqldinosaur/CNT_TEM_1</u></link> "
+              "\u00b7 43 passing tests \u00b7 40-page full report, 6-page protocol report, 6-page artifact study.",
+              "box_body"),
         ],
         bg=CREAM,
         edge=AMBER,
     )
-    st += [rigor, spacer(2.4)]
-
-    deliver = box(
-        "Deliverables & next steps",
-        [
-            P("<b>Open code and reproducible evidence:</b> "
-              "<link href='https://github.com/sqldinosaur/CNT_TEM_1' color='#00616E'><u>github.com/sqldinosaur/CNT_TEM_1</u></link> "
-              "\u00b7 43 passing tests \u00b7 40-page full report, 6-page protocol report and 6-page artifact study \u00b7 raw results "
-              "JSON/CSV in <font face='Courier'>output/results_data/</font>.", "box_body"),
-            Spacer(1, 0.9 * mm),
-            P("<b>Next:</b> reweight detections by 1 / detection probability to remove selection bias; "
-              "raise recall above 22%; test a strong fixed survey-and-target baseline; validate on "
-              "real TEM data and the encrypted test set.", "box_body"),
-        ],
-        bg=LIGHT_BG,
-        edge=TEAL,
-    )
-    st += [deliver]
+    st += [conclusion]
     return st
 
 
@@ -609,7 +595,7 @@ if __name__ == "__main__":
         leftMargin=MARGIN, rightMargin=MARGIN,
         topMargin=10 * mm, bottomMargin=13 * mm,
         title="Autonomous TEM Carbon Nanotube Characterisation - 2-page summary",
-        author="Dinesh Krishnakumar, Sritej K",
+        author="Dinesh Krishnakumar, Sritej Kumbar (TU Darmstadt)",
         subject="Microscopy Hackathon 3 - Challenge 3.6",
     )
     doc.build(summary_story(), onFirstPage=footer, onLaterPages=footer)
