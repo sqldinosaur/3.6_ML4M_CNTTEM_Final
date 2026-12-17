@@ -469,6 +469,11 @@ y = text(fig, y,
          "    neighbours to measure at all. The two detectors are close, so the protocol's extra checks\n"
          "    are not costing a meaningful number of detections.", gap=0.010, indent=0.012)
 y = text(fig, y,
+         "•  The old detector was run at Scherzer focus, not its native defocus. The earlier defocus\n"
+         "    sweep shows this is not the main cause: at every focus from −10 to −150 nm it read 6.6–7.4 nm\n"
+         "    on a 7.9/5.9 nm tube and 11.0–13.1 nm on a 14.5/11.0 nm tube — the inner diameter each time.",
+         gap=0.010, indent=0.012)
+y = text(fig, y,
          "•  The suspended check's reference numbers were calibrated on simulator vacuum frames at 80 kV\n"
          "    and three magnifications. They would need re-measuring on a real microscope, and at 60 kV.",
          gap=0.010, indent=0.012)
