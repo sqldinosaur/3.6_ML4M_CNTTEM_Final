@@ -111,15 +111,21 @@ def build(path, story):
 # ------------------------------------------------------------------ numbers
 ms = json.load(open(DATA / "multiseed_eval.json"))
 det = json.load(open(DATA / "detector_calibration.json"))
+pa = json.load(open(DATA / "multiseed_paired_analysis.json"))
+pv = json.load(open(DATA / "protocol_validation.json"))
 agg = ms["aggregates"]
 seeds = ", ".join(str(s) for s in ms["seeds"])
 prior_w1 = agg["prior"]["mean_w1_nm"]
 post_w1 = agg["active_posterior"]["mean_w1_nm"]
 cdf_w1 = agg["active_cdf"]["mean_w1_nm"]
-cdf_lo, cdf_hi = ms["paired_activecdf_minus_prior"]["ci95_nm"]
+fixed_w1 = agg["fixed"]["mean_w1_nm"]
+pp = pa["posterior_minus_prior"]
+cp = pa["cdf_minus_prior"]
+pc = pa["posterior_minus_cdf"]
 rec = det["recall_by_diameter"]
 bias = det["width_bias_by_diameter"]
 recall_pct = 100 * det["overall_recall"]
+leg_v, prot_v = pv["legacy"], pv["protocol"]
 
 
 # ------------------------------------------------------------------ 2-page summary
@@ -142,65 +148,71 @@ def summary_story():
               "catalyst size\u201d cuts the error by three-quarters before a single frame is taken.",
          f"Mean W1 1.70 \u2192 <b>{prior_w1:.3f} nm</b> (\u221274%), zero instrument time. The rule holds to "
          "within 0.5% in all 58 public specimens."],
-        ["2", "<b>With a weak prior, autonomous imaging helped.</b> Surveying, targeting and measuring beat both "
-              "the prior and a fixed grid of zoomed-in fields.",
-         "Mean W1 1.701 \u2192 <b>1.500 nm</b> (\u221212%), using 43% less instrument time than the fixed grid "
-         "(20.9 s vs 36.8 s). Single seed."],
-        ["3", "<b>With the strong prior, imaging adds no significant gain.</b> The best update method is "
-              "slightly better on average, but the difference is within the noise.",
-         f"3 seeds ({seeds}) \u00d7 25 specimens. Bayesian update {post_w1:.3f} vs prior {prior_w1:.3f} nm; "
-         f"95% CI of the difference \u22120.074 to +0.025. Blended update is worse: {cdf_w1:.3f} nm "
-         f"(CI +{cdf_lo:.3f} to +{cdf_hi:.3f})."],
-        ["4", "<b>The detector is the bottleneck.</b> Too few tubes are found, and those found are biased "
-              "towards wide tubes and read too narrow.",
-         f"Recall {recall_pct:.1f}% (78 of 641 labelled tubes). Width error up to "
-         f"{bias['6-100nm']['median_bias_nm']:.2f} nm. Median of 2 usable tubes per specimen; 71% of frames "
-         "are surveys."],
+        ["2", "<b>With the legacy detector, imaging added no significant gain.</b> The old detector locked onto "
+              "the strongest dark fringes \u2014 the inner walls of multiwall tubes \u2014 and under-read outer "
+              "widths by up to ~1.9 nm.",
+         f"Legacy 3-seed run: Bayesian {0.417:.3f} vs prior {prior_w1:.3f} nm (CI \u22120.074 to +0.025); outer "
+         f"MAE {leg_v['outer']['mae_nm']:.2f} nm with recall {leg_v['segment_recall']*100:.1f}%."],
+        ["3", "<b>The literature protocol fixes the width error.</b> Outer diameter is read at the wall edge "
+              "next to the bright Fresnel fringe at Scherzer defocus; straight, FFT and suspended checks are "
+              "recorded.",
+         f"Same 99 frames: outer MAE <b>{leg_v['outer']['mae_nm']:.2f} \u2192 {prot_v['outer']['mae_nm']:.2f} nm</b>, "
+         f"inner MAE {leg_v['inner']['mae_nm']:.2f} \u2192 {prot_v['inner']['mae_nm']:.2f} nm; matched tubes "
+         f"{leg_v['matched']} \u2192 {prot_v['matched']} (recall {leg_v['segment_recall']*100:.1f}% \u2192 "
+         f"{prot_v['segment_recall']*100:.1f}%)."],
+        ["4", "<b>With the protocol detector, Bayesian imaging now beats the prior.</b> The CDF blend still "
+              "hurts, and fixed imaging is much worse.",
+         f"3 seeds ({seeds}) \u00d7 25 specimens: Bayesian <b>{post_w1:.3f}</b> vs prior {prior_w1:.3f} nm, "
+         f"paired {pp['mean_delta_nm']:+.3f} nm (95% CI {pp['ci95_nm'][0]:+.3f} to {pp['ci95_nm'][1]:+.3f}; "
+         f"better on {pp['better']}/25). CDF {cdf_w1:.3f} nm (worse by {cp['mean_delta_nm']:+.3f}); fixed "
+         f"{fixed_w1:.3f} nm."],
     ], [8, 82, 90])
     st += figure("rec_06_multiseed.png",
-                 "Outcome 3. Left: mean W1 with 95% bootstrap intervals over three seeds; the dashed line is the "
-                 "prior. Right: mean W1 against instrument time for the imaging strategies.", width_mm=172)
+                 "Outcome 4. Left: mean W1 with 95% bootstrap intervals over three seeds for the protocol run; the "
+                 "dashed line is the prior. Right: mean W1 against instrument time for the imaging strategies.",
+                 width_mm=172)
     st += [PageBreak(), P("How the agent works", "h1")]
     st += table([
-        ["Step", "What it does", "What happened in the live run (25 specimens, seed 19)"],
+        ["Step", "What it does", "What happened in the live run (protocol detector, 25 specimens)"],
         ["1. Prior", "Predicts the full diameter distribution from the reactor log: a main log-normal "
                      "population at 0.85 \u00d7 catalyst, plus a double-wall population for thin tubes.",
          "No instrument time. Fitted on the 33 training specimens only."],
         ["2. Survey", "Low-magnification frame (3.3 nm per pixel); finds long, dark, line-like features.",
-         "213 of 299 frames (71%) were surveys; about 6 in 10 found no target."],
+         "Most of the 12-frame budget goes to surveys; about 1 in 3 surveys nominates a target."],
         ["3. Target", "Shifts the beam onto a feature; picks one of three zoom settings "
                       "(0.12\u20130.24 nm per pixel) from the current estimate.",
-         "86 targeted frames; 30 of them (35%) contained a measurable tube."],
-        ["4. Measure", "Finds two parallel wall lines and converts their spacing to a diameter, with a "
-                       "confidence score and a width correction.", "76 detections; 37 confident enough to use."],
-        ["5. Update", "Combines the measured diameters with the prior and stops when the estimate settles.",
-         "9 of 25 runs measured no tube and kept the prior."],
+         "Measurement frames use Scherzer defocus (\u221277.5 nm at 80 kV) and 85\u2013170k\u00d7."],
+        ["4. Measure", "Literature protocol: inner diameter from wall minima, outer diameter from the wall edge "
+                       "next to the Fresnel fringe, plus straight, FFT and suspended checks.",
+         "Mean 3.7 tubes found per active run; 18 of 75 active runs (24%) found none."],
+        ["5. Update", "Bayesian update holds the main peak from the reactor log and updates only its spread and "
+                      "second-population weight; stops when the estimate settles.",
+         "Now beats the prior: 0.383 vs 0.437 nm; CDF blend 0.527 nm, fixed 0.748 nm."],
     ], [20, 86, 74])
     st += [
-        P("Why imaging stopped helping", "h1"),
-        P("With the weak prior, a handful of clearly measured wide tubes was enough to correct large errors "
-          "(specimens S15 and S24). The strong prior leaves much smaller errors, mostly from hidden second "
-          "populations and unusual spreads. Correcting those needs many unbiased measurements, but the agent gets "
-          "about two per specimen, and its detector finds tubes over 6 nm about three times as often as tubes of "
-          "4\u20136 nm. Luck in which tubes are found then outweighs the choice of strategy."),
+        P("Why the protocol changed the answer", "h1"),
+        P("The old detector picked the strongest dark fringes \u2014 the inner walls of multiwall tubes \u2014 so it "
+          "reported inner diameters and under-read outer widths (outer MAE 1.47 nm, bias \u22121.44 nm). The protocol "
+          "reads the outer wall edge next to the Fresnel fringe at Scherzer defocus, cutting outer MAE to "
+          f"{prot_v['outer']['mae_nm']:.2f} nm and inner MAE to {prot_v['inner']['mae_nm']:.2f} nm on the same frames. "
+          "The Bayesian update's small corrections now help: \u22120.054 nm vs the prior (95% CI \u22120.111 to "
+          "\u22120.012), while the CDF blend (+0.090 nm) and fixed imaging (0.748 nm) still lose. The gain is modest: "
+          "3.7 tubes per run, a quarter of runs find none, and recall is slightly lower (21.9% vs 24.1%)."),
         P("What we contribute", "h1"),
         B("A physically motivated reactor-log prior that removes about three-quarters of the error at no cost."),
-        B("A complete autonomous survey \u2192 target \u2192 measure \u2192 update loop on the organisers' simulator, "
-          "with no access to ground truth during runs."),
-        B(f"An honest evaluation: three seeds \u00d7 25 held-out specimens \u00d7 four strategies, with bootstrap "
-          "confidence intervals, so a lucky run cannot pass as an improvement."),
-        B("A detector calibration against simulator ground truth (recall and width bias by tube size) and a "
-          "frame-by-frame account of the 12-frame budget."),
+        B("A literature TEM diameter protocol (outer wall edge, inner wall minima, Scherzer defocus, straight/FFT/"
+          "suspended checks) as the default detector, with the legacy detector preserved."),
+        B("A complete autonomous survey \u2192 target \u2192 measure \u2192 update loop, with no ground-truth access "
+          "during runs, evaluated on 3 seeds \u00d7 25 held-out specimens with paired bootstrap intervals."),
+        B("Detector validation on identical frames (bias/MAE by diameter, recall, check pass rates)."),
         P("Next steps (untested)", "h1"),
-        B("Weight each measured tube by 1 / (detection probability at its size) to undo the bias towards wide tubes. "
-          "Offline, with the old prior, this lowered W1 from 1.500 to 1.444 nm (CI includes zero)."),
-        B("Stop after repeated empty surveys, and image all three nominated targets instead of two."),
-        B("A stronger detector: a full wall-and-fringe profile test, or a network trained on labelled simulator frames."),
+        B("Weight each measured tube by 1 / (detection probability at its size) to undo selection bias."),
+        B("Improve recall: 24% of active runs find no tube, and recall is slightly lower than legacy."),
+        B("Test a strong fixed survey-and-target protocol, and validate on real microscope data."),
         P("Deliverables", "h1"),
-        P("Code and README: <b>github.com/sqldinosaur/3.6_ML4M_TEM_CNT</b> \u00b7 2-minute video: "
-          "<b>output/CNT_3_6_video.mp4</b> \u00b7 full report (44 pages): <b>output/CNT_3_6_Full_Report.pdf</b> "
-          "\u00b7 raw results: "
-          "<b>output/results_data/</b> \u00b7 32 unit tests: <b>python3 -m pytest tests/ -q</b>."),
+        P("Code: <b>github.com/sqldinosaur/CNT_TEM_1</b> \u00b7 reports: <b>output/CNT_3_6_Full_Report.pdf</b>, "
+          "<b>output/TEM_Diameter_Protocol_Report.pdf</b> \u00b7 results: <b>output/results_data/</b> \u00b7 "
+          "43 tests: <b>~/temenv/bin/python -m pytest tests/ -q</b>."),
     ]
     return st
 

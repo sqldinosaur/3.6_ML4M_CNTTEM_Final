@@ -131,6 +131,61 @@ faint, too short or too overlapped to be measurable. The suspended-check
 reference table is calibrated on simulator vacuum frames at 80 kV and would need
 re-measuring on a real microscope or at 60 kV.
 
+## Step 4: 3-seed, 25-specimen evaluation with the protocol
+
+Because step 3 was positive overall (width error much lower; slightly fewer
+matches), the full held-out evaluation was rerun with the new detector. Same
+seeds (11, 19, 23), 25 evaluation specimens, 12-frame budget, 384 px frames,
+80 kV, and the same prior/update/policy code as the legacy baseline. The legacy
+detector used its original −28/−42/−65 nm defocus recipes; the protocol run uses
+the new detector at Scherzer defocus (−77.5 nm). Legacy results are preserved in
+[`multiseed_eval_legacy.json`](../output/results_data/multiseed_eval_legacy.json)
+and [`multiseed_per_specimen_legacy.csv`](../output/results_data/multiseed_per_specimen_legacy.csv).
+
+| Strategy (25 specs × 3 seeds) | Protocol W1 (nm) | 95% CI | Legacy W1 (nm) | Mean time (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Reactor-log prior | 0.437 | 0.284–0.600 | 0.437 | 0.0 |
+| Active, CDF blend update | 0.527 | 0.388–0.673 | 0.470 | 21.2 |
+| Active, Bayesian posterior update | **0.383** | 0.250–0.525 | 0.417 | 21.2 |
+| Fixed high-magnification fields | 0.748 | 0.639–0.879 | 0.437 | 36.8 |
+
+Paired comparisons on the same specimens and seeds (protocol run):
+
+- **Posterior update minus prior:** −0.054 nm, 95% CI −0.111 to −0.012 nm;
+  better on 15 of 25 specimens, worse on 8, tied on 2. Under the legacy detector
+  this difference was −0.019 nm (CI −0.074 to +0.025) and not distinguishable
+  from zero. With the protocol detector the improvement over the prior alone is
+  now small but statistically significant, and it holds on all three seeds
+  individually (mean W1 0.370, 0.420, 0.359 versus 0.437).
+- **Posterior minus CDF blend:** −0.144 nm, CI −0.218 to −0.077 nm.
+- **CDF blend minus prior:** +0.090 nm, CI +0.035 to +0.151 nm (significantly
+  worse).
+- Paired intervals resample the 25 specimen-level (seed-averaged) differences;
+  see [`multiseed_paired_analysis.json`](../output/results_data/multiseed_paired_analysis.json).
+- **Fixed fields** are much worse than the prior (0.748 nm). The fixed policy
+  measures a mean of 2.51 tubes per run; active imaging measures 3.73, with
+  18 of 75 active runs (24%) finding no tube at all.
+
+How to read this: the protocol + Scherzer changes the end-to-end conclusion for
+the Bayesian update only. The outer/inner diameter accuracy gains measured in
+step 3 (0.19/0.22 nm MAE) are large; the end-to-end W1 gain over the prior is
+much smaller (about 12% lower mean W1) and still leaves most of the error to the
+few specimens where the prior is wrong. The CDF blend and fixed baseline get
+worse, not better. This is a bundled comparison — detector plus measurement
+defocus — against the stored legacy baseline; step 3 is the detector-only
+comparison on identical frames. It is an internal held-out W1 against simulator
+reference quantiles, not a new organiser encrypted-set score.
+
+Reproduce with:
+
+```sh
+python3 archive_code/multiseed_eval.py --cnt-data ~/repositories/cab-ucf/tem_cnt_data \
+  --seeds 11 19 23 --frames 12 --pixels 384 --detector protocol --voltage-kv 80
+```
+
+Results: [`multiseed_eval.json`](../output/results_data/multiseed_eval.json) and
+[`multiseed_per_specimen.csv`](../output/results_data/multiseed_per_specimen.csv).
+
 ## Outputs
 
 - [Benchmark](results/benchmark/) contains the distributions, instrument-time traces, detection metadata, plot, and organizer scores.

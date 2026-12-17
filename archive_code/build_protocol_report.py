@@ -1,11 +1,14 @@
 """Build the standalone TEM diameter protocol + validation report PDF.
 
 Reads output/results_data/protocol_validation.{json,csv} (written by
-solution/validate_protocol.py) and renders a five-page report to
-~/Downloads/TEM_Diameter_Protocol_Report.pdf.
+solution/validate_protocol.py) and multiseed_eval.json +
+multiseed_paired_analysis.json for the step-4 rerun, and renders a six-page
+report to ~/Downloads/TEM_Diameter_Protocol_Report.pdf and
+output/TEM_Diameter_Protocol_Report.pdf.
 """
 import csv
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -17,8 +20,11 @@ from matplotlib.backends.backend_pdf import PdfPages
 REPO = Path(__file__).resolve().parents[1]
 PREVIEW = REPO / "output" / "report_pages"
 OUT = Path.home() / "Downloads" / "TEM_Diameter_Protocol_Report.pdf"
+OUT_REPO = REPO / "output" / "TEM_Diameter_Protocol_Report.pdf"
 DATA = json.loads((REPO / "output/results_data/protocol_validation.json").read_text())
 ROWS = list(csv.DictReader((REPO / "output/results_data/protocol_validation.csv").open()))
+MS = json.loads((REPO / "output/results_data/multiseed_eval.json").read_text())
+PA = json.loads((REPO / "output/results_data/multiseed_paired_analysis.json").read_text())
 
 INK = "#1b1b1b"
 BLUE = "#1f4e79"
@@ -458,10 +464,10 @@ y = text(fig, y,
 
 y = heading(fig, y, "What this validation does not prove")
 y = text(fig, y,
-         "•  It is an offline accuracy test of the measurement, not an end-to-end scoring run. Ground\n"
-         "    truth was used to choose which tubes to photograph and to match each detection to a real\n"
-         "    tube. It answers \"when we measure a tube, how right are we?\", not \"how good is the final\n"
-         "    distribution?\".", gap=0.010, indent=0.012)
+         "•  It is an offline accuracy test of the measurement. Ground truth was used to choose which\n"
+         "    tubes to photograph and to match each detection to a real tube; it answers \"when we\n"
+         "    measure a tube, how right are we?\". The end-to-end step-4 rerun is on the next page.",
+         gap=0.010, indent=0.012)
 y = text(fig, y,
          "•  Segment recall was 0.24 for the old detector and 0.22 for the new one, over 644 ground-truth\n"
          "    tube segments inside the frames. That is not a 22% hit rate on measurable tubes — it counts\n"
@@ -498,5 +504,72 @@ y = text(fig, y,
 
 finish(fig, pdf)
 
+# =================================================================== PAGE 6
+_agg = MS["aggregates"]
+_pp = PA["posterior_minus_prior"]
+_cp = PA["cdf_minus_prior"]
+_pc = PA["posterior_minus_cdf"]
+_fp = PA["fixed_minus_prior"]
+fig, y = new_page(
+    "Step 4: does the protocol improve",
+    subtitle="3 seeds (11, 19, 23) × 25 held-out specimens × 12 frames, 80 kV; "
+             "paired bootstrap over the 25 specimens",
+    title2="the end-to-end W1 score?")
+y = text(fig, y,
+         "Step 3 showed that the protocol measures matched tubes far more accurately. Step 4 reran the\n"
+         "full held-out evaluation with the protocol detector (and its Scherzer optics) using the same\n"
+         "seeds, 25 evaluation specimens, 12-frame budget and 384 px frames as the legacy baseline.")
+y = heading(fig, y, "Mean final W1 by strategy (nm)")
+_leg = {"prior": 0.437, "active_cdf": 0.470, "active_posterior": 0.417, "fixed": 0.437}
+_rows = [
+    ("Reactor-log prior", "prior"),
+    ("Active, CDF blend update", "active_cdf"),
+    ("Active, Bayesian update", "active_posterior"),
+    ("Fixed high-magnification fields", "fixed"),
+]
+_lines = [f"{'Strategy':34}{'Protocol':>10}{'95% CI':>18}{'Legacy':>9}{'Time':>7}"]
+for _name, _key in _rows:
+    _a = _agg[_key]
+    _ci = f"{_a['ci95_nm'][0]:.3f}-{_a['ci95_nm'][1]:.3f}"
+    _lines.append(f"{_name:34}{_a['mean_w1_nm']:>10.3f}{_ci:>18}"
+                  f"{_leg[_key]:>9.3f}{_a['mean_time_s']:>6.1f}s")
+y = text(fig, y, "\n".join(_lines), size=8.0, mono=True, gap=0.015)
+y = text(fig, y,
+         f"Paired differences on the same specimens and seeds (negative = first method better):\n"
+         f"  Bayesian − prior:  {_pp['mean_delta_nm']:+.3f} nm (95% CI {_pp['ci95_nm'][0]:+.3f} to "
+         f"{_pp['ci95_nm'][1]:+.3f}); better on {_pp['better']}/25, worse {_pp['worse']}, tied {_pp['tied']}.\n"
+         f"  CDF − prior:       {_cp['mean_delta_nm']:+.3f} nm (95% CI {_cp['ci95_nm'][0]:+.3f} to "
+         f"{_cp['ci95_nm'][1]:+.3f}); significantly worse.\n"
+         f"  Bayesian − CDF:    {_pc['mean_delta_nm']:+.3f} nm (95% CI {_pc['ci95_nm'][0]:+.3f} to "
+         f"{_pc['ci95_nm'][1]:+.3f}); significantly better.\n"
+         f"  Fixed − prior:     {_fp['mean_delta_nm']:+.3f} nm (95% CI {_fp['ci95_nm'][0]:+.3f} to "
+         f"{_fp['ci95_nm'][1]:+.3f}); significantly worse.", size=8.0, gap=0.015)
+y = heading(fig, y, "How many tubes are still found?")
+y = text(fig, y,
+         f"Active imaging found a mean of {_agg['active_posterior']['mean_tubes']:.2f} tubes per run; "
+         f"{_agg['active_posterior']['zero_tube_runs']} of {_agg['active_posterior']['n_runs']} active runs\n"
+         f"found none. Fixed fields found {_agg['fixed']['mean_tubes']:.2f} tubes per run "
+         f"({_agg['fixed']['zero_tube_runs']} of {_agg['fixed']['n_runs']} runs found none).\n"
+         "Step-3 validation matched 144 protocol detections versus 158 for the legacy detector\n"
+         "(segment recall 0.219 vs 0.241), so the extra checks cost slightly fewer detections.",
+         size=8.0, gap=0.015)
+y = heading(fig, y, "The answer")
+y = text(fig, y,
+         "Yes — the protocol reduces width error substantially (outer MAE 1.47 → 0.19 nm, inner\n"
+         "MAE 0.59 → 0.22 nm on identical frames), while still finding 144 instead of 158 matched\n"
+         "tubes in validation. End to end, that changes the verdict for the Bayesian update only:\n"
+         f"it now sits {abs(_pp['mean_delta_nm']):.3f} nm below the prior (95% CI {_pp['ci95_nm'][0]:+.3f} to "
+         f"{_pp['ci95_nm'][1]:+.3f}), whereas the legacy\n"
+         "detector gave −0.019 nm (CI −0.074 to +0.025, not significant). The CDF blend and fixed\n"
+         "imaging remain significantly worse than the prior. The gain is modest (~12% of prior error).",
+         size=8.0, gap=0.012)
+y = text(fig, y,
+         "Caveats: step 4 bundles the protocol (new detector + Scherzer defocus) against the stored\n"
+         "legacy baseline (old detector + old defocus); step 3 isolates the detector alone. This is an\n"
+         "internal held-out W1, not a new organiser encrypted-set score. 24% of active runs find no tube.",
+         size=7.6, color=GREY, gap=0.008)
+finish(fig, pdf)
+
 pdf.close()
-print("wrote", OUT, OUT.stat().st_size, "bytes")
+shutil.copyfile(OUT, OUT_REPO)
+print("wrote", OUT, OUT.stat().st_size, "bytes; copied to", OUT_REPO)

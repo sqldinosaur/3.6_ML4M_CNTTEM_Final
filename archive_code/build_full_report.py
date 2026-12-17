@@ -130,6 +130,8 @@ dt = json.loads((DATA / "digital_twin_mixture_summary.json").read_text())
 dc = json.loads((DATA / "detector_calibration.json").read_text())
 sl = json.loads((DATA / "survey_lengths.json").read_text())
 ms = json.loads((DATA / "multiseed_eval.json").read_text())
+pa = json.loads((DATA / "multiseed_paired_analysis.json").read_text())
+pv = json.loads((DATA / "protocol_validation.json").read_text())
 _ps_csv = DATA / "digital_twin_mixture_per_specimen.csv"
 ps_rows = list(csv.DictReader(_ps_csv.open())) if _ps_csv.exists() else []
 MP = dt["mixture_params"]
@@ -173,8 +175,11 @@ cover_banner = Table([[Paragraph(
     "carbon nanotubes <b>accurately</b> and in the <b>least instrument time</b>.<br/><br/>"
     f"<b>Headline result:</b> a recipe-based starting estimate cuts the error from "
     f"<b>{LEGACY:.2f} nm</b> to <b>{PRIOR:.2f} nm</b> (~{IMP:.0f}% lower) at zero microscope "
-    f"time, and a new way of learning from images gives "
-    f"<b>{agg['active_posterior']['mean_w1_nm']:.2f} nm</b>.",
+    f"time, and the literature TEM protocol plus Bayesian imaging update lowers it further to "
+    f"<b>{agg['active_posterior']['mean_w1_nm']:.2f} nm</b> (paired difference "
+    f"{pa['posterior_minus_prior']['mean_delta_nm']:+.3f} nm, 95% CI "
+    f"{pa['posterior_minus_prior']['ci95_nm'][0]:+.3f} to "
+    f"{pa['posterior_minus_prior']['ci95_nm'][1]:+.3f}).",
     st("cb", fontSize=11, leading=16, alignment=TA_CENTER))]], colWidths=[168 * mm])
 cover_banner.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), LIGHT),
                                   ("BOX", (0, 0), (-1, -1), 0.8, NAVY),
@@ -248,12 +253,20 @@ story += [
       "imaging</b>. By encoding a simple physical rule the data obeys \u2014 the main tube diameter is "
       f"about <b>0.85 times the catalyst particle size</b> used to grow it \u2014 the error at zero "
       f"instrument time drops from a previous <b>{LEGACY:.2f} nm</b> to <b>{PRIOR:.2f} nm</b>, an "
-      f"improvement of roughly <b>{IMP:.0f}%</b> for free. On top of that, a smarter way of folding "
-      f"in image measurements (updating only the quantities images truly reveal) lowers the error "
-      f"further to <b>{agg['active_posterior']['mean_w1_nm']:.2f} nm</b>. That is not distinguishable "
-      f"from the recipe alone at this sample size (Section 17), but it is significantly better than the "
-      f"blending update. Every number in this report comes from running the agent live on the "
-      f"organiser's microscope simulator."),
+      f"improvement of roughly <b>{IMP:.0f}%</b> for free. A second iteration adds the literature "
+      f"TEM diameter protocol (outer wall edge next to the Fresnel fringe at Scherzer defocus, inner "
+      f"wall minima, straight/FFT/suspended checks). On identical validation frames it cuts outer MAE "
+      f"from 1.47 to 0.19 nm and inner MAE from 0.59 to 0.22 nm. With that detector, the Bayesian "
+      f"update lowers the 3-seed held-out error further from {PRIOR:.3f} to "
+      f"<b>{agg['active_posterior']['mean_w1_nm']:.3f} nm</b>, a paired difference of "
+      f"{pa['posterior_minus_prior']['mean_delta_nm']:+.3f} nm (95% CI "
+      f"{pa['posterior_minus_prior']['ci95_nm'][0]:+.3f} to "
+      f"{pa['posterior_minus_prior']['ci95_nm'][1]:+.3f}; better on "
+      f"{pa['posterior_minus_prior']['better']} of 25 specimens). It is a small but now statistically "
+      f"significant gain; under the legacy detector the same comparison was \u22120.019 nm with an "
+      f"interval that included zero. The CDF blend and fixed imaging remain worse than the prior. "
+      f"Every number in this report comes from running the agent live on the organiser's microscope "
+      f"simulator."),
     callout("Who this report is for",
             "You do <b>not</b> need a background in machine learning or electron microscopy. "
             "Sections 3\u20135 teach the ideas from scratch, and green \u201cjargon buster\u201d boxes explain "
@@ -558,8 +571,8 @@ story += [
             "promising targets.", "Section 10"],
            ["2. Target", "Shift the view onto a target and take a high-magnification frame, with settings chosen "
             "from the current estimate.", "Section 10"],
-           ["3. Measure", "Find pairs of parallel wall lines and convert their spacing to a diameter with a "
-            "confidence score.", "Section 11"],
+           ["3. Measure", "Find wall bands, read inner and outer diameters (outer = wall edge next to the Fresnel "
+            "fringe), check straight/FFT/suspended, and score confidence.", "Sections 11 and 15b"],
            ["4. Update", "Fold the new diameters into the distribution estimate.", "Section 12"],
            ["5. Stop?", "End the run if the estimate has stopped changing; otherwise return to stage 1 or 2.",
             "Section 13"]],
@@ -570,12 +583,12 @@ story += [
       "discards any remaining targets and surveys afresh, so that it does not measure the same tube twice."),
     P("The imaging settings available", "h2"),
     P("The agent does not tune every control continuously. It chooses among four preset combinations, each suited to a "
-      "different job. All use 80 kV and 384 by 384 pixels."),
+      "different job. All use 80 kV and 384 by 384 pixels in the protocol run (an optional 60 kV setting is available)."),
     table(["Preset", "Zoom", "Field width", "Pixel size", "Exposure", "Defocus", "Used for"],
           [["Survey", "6,000\u00d7", "1,280 nm", "3.33 nm", "1.0 s", "\u22124,000 nm", "Finding tubes"],
-           ["Wide", "85,000\u00d7", "90 nm", "0.235 nm", "1.5 s", "\u221265 nm", "Wide tubes, or a retry"],
-           ["Balanced", "120,000\u00d7", "64 nm", "0.167 nm", "1.5 s", "\u221242 nm", "The default measurement"],
-           ["Thin", "170,000\u00d7", "45 nm", "0.118 nm", "2.0 s", "\u221228 nm", "Thin tubes"]],
+           ["Wide", "85,000\u00d7", "90 nm", "0.235 nm", "1.5 s", "\u221277.5 nm", "Wide tubes, or a retry"],
+           ["Balanced", "120,000\u00d7", "64 nm", "0.167 nm", "1.5 s", "\u221277.5 nm", "The default measurement"],
+           ["Thin", "170,000\u00d7", "45 nm", "0.118 nm", "2.0 s", "\u221277.5 nm", "Thin tubes"]],
           [21, 19, 21, 19, 24, 24, 44]),
     Spacer(1, 3 * mm),
     guide("Reading the settings table", [
@@ -584,7 +597,9 @@ story += [
         "Pixel size sets the finest detail. A 1.5 nm tube spans about 9 pixels in a balanced frame but less than half "
         "a pixel in a survey frame. That is why a tube can be found in a survey but not measured there.",
         "Defocus is set deliberately. The survey is strongly defocused to make tubes stand out as dark lines; the "
-        "measurement presets are close to focus to keep the wall lines sharp.",
+        "protocol measurement presets use the extended Scherzer defocus (\u221277.5 nm at 80 kV, Cs = 1 mm) so wall "
+        "and Fresnel-fringe contrast are balanced. The legacy detector's \u221228/\u221242/\u221265 nm recipes remain "
+        "available via <i>--detector legacy</i>.",
     ]),
     P("What the agent may and may not use", "h2"),
     P("The agent receives the reactor log, the frames it acquires, and the readouts a real operator would see, such as "
@@ -786,6 +801,12 @@ story += [
       "distance between the lines is the outer diameter. This section explains how the detector finds such line pairs in a "
       "noisy frame, how it decides how much to trust each one, what its output looks like in practice, and what a separate "
       "synthetic test does and does not show."),
+    callout("Note on the detector described in this section",
+            "The algorithm in this section is the <b>legacy</b> paired-fringe detector, retained for comparison and "
+            "available with <i>--detector legacy</i>. The current default is the literature protocol described in "
+            "Section 15b: it reads the outer wall edge next to the bright Fresnel fringe at Scherzer defocus, records "
+            "inner and outermost-minima diameters separately, and adds straight, FFT and suspended checks. Sections 15b, "
+            "16 and 17 use the new protocol numbers.", bg=GREEN, border=TEAL),
     P("Why two lines", "h2"),
     P("An electron passing through the middle of a hollow tube crosses only two thin layers of carbon, one at the top and one "
       "at the bottom. An electron passing near either edge travels along a wall for a long way and is scattered much more. Each "
@@ -1202,11 +1223,55 @@ story += [
       "S9 (about \u22120.4 nm). S3 becomes worse, by about +0.6 nm. The right-hand panel shows that the improvement is "
       "concentrated on a few specimens. The paired bootstrap interval for the change in average error reported in the project's "
       "physics analysis is \u22120.056 nm with a range that includes zero, so the improvement is suggestive but not established."),
-    P("Why the detector matters for the whole system", "h2"),
-    P("The practical conclusion of this section is direct. Recall of about 12% means that most runs see only a handful of "
+    P("Why the legacy detector mattered for the whole system", "h2"),
+    P("The practical conclusion for the legacy detector is direct. Recall of about 12% means that most runs see only a handful of "
       "tubes. The median live run had two detections, with a range from zero to thirteen. A posterior built from two or three "
       "measurements can do only so much, so recall is the bottleneck of the whole system. The width correction improves the "
       "accuracy of each detection, but it cannot add detections that were never made. Section 18 returns to this point."),
+    Spacer(1, 3 * mm),
+]
+
+# ============================ 15b. LITERATURE PROTOCOL ============================
+_v, _p = pv["legacy"], pv["protocol"]
+story += [
+    P("15b &nbsp; The literature protocol detector and its validation", "h1"),
+    P("The legacy detector's width bias has a physical cause: it picks the two strongest dark fringes, and on a "
+      "multiwall tube those are the <i>inner</i> walls. The new default protocol follows the published TEM "
+      "practice for measuring nanotube outer diameters."),
+    B("<b>Inner diameter</b> is the centre-to-centre spacing of the two dark wall-band minima (parabolic sub-pixel fit)."),
+    B("<b>Outer diameter</b> is the distance between the outer edges of those wall bands at the steepest rise into "
+      "the bright Fresnel fringe outside each wall. It is stored as <i>Tube.diameter_nm</i>. The next dark minima "
+      "outside are recorded separately as <i>outer_minima_diameter_nm</i>."),
+    B("<b>Optics.</b> Measurement frames use extended Scherzer defocus \u221277.5 nm at 80 kV (\u221283.7 nm at 60 kV) "
+      "with Cs = 1 mm, instead of the legacy \u221228/\u221242/\u221265 nm recipes. Magnification and exposure are unchanged. "
+      "Optional <i>--voltage-kv 60</i> switches voltage and defocus together."),
+    B("<b>Checks.</b> A straight-segment check is required by default; an FFT/autocorrelation check of the wall spacing and a "
+      "frame-level suspended-over-hole background texture check are recorded as flags on every detection."),
+    P("Step 3 measured the detector alone. Both detectors were run on the <b>same</b> 99 training frames (33 specimens \u00d7 3 "
+      "frames, Scherzer defocus, 80 kV) and every detection was matched geometrically to a simulator truth tube."),
+    table(["Metric (matched detections)", "Legacy", "Protocol"],
+          [["Detections / matched", f"{_v['detections']} / {_v['matched']} ({100*_v['match_rate']:.0f}%)",
+            f"{_p['detections']} / {_p['matched']} ({100*_p['match_rate']:.0f}%)"],
+           ["Outer bias (nm)", f"{_v['outer']['bias_nm']:+.2f}", f"{_p['outer']['bias_nm']:+.2f}"],
+           ["Outer MAE (nm)", f"{_v['outer']['mae_nm']:.2f}", f"<b>{_p['outer']['mae_nm']:.2f}</b>"],
+           ["Inner bias (nm)", f"{_v['inner']['bias_nm']:+.2f}", f"{_p['inner']['bias_nm']:+.2f}"],
+           ["Inner MAE (nm)", f"{_v['inner']['mae_nm']:.2f}", f"<b>{_p['inner']['mae_nm']:.2f}</b>"],
+           ["Segment recall (644 truth segments in frame)", f"{100*_v['segment_recall']:.1f}%",
+            f"{100*_p['segment_recall']:.1f}%"]],
+          [62, 48, 48]),
+    Spacer(1, 3 * mm),
+    P(f"The protocol reduces outer MAE from {_v['outer']['mae_nm']:.2f} to {_p['outer']['mae_nm']:.2f} nm and inner "
+      f"MAE from {_v['inner']['mae_nm']:.2f} to {_p['inner']['mae_nm']:.2f} nm. It finds slightly fewer tubes "
+      f"({_p['matched']} vs {_v['matched']} matched; segment recall {100*_p['segment_recall']:.1f}% vs "
+      f"{100*_v['segment_recall']:.1f}%) and is somewhat worse below 2 nm (outer MAE 0.43 vs 0.27 nm). Check pass "
+      f"rates on matched protocol detections are straight 100%, FFT 90%, suspended 71%, all three 65%, mean confidence "
+      f"0.94."),
+    callout("Limits of the step-3 validation",
+            "This is an offline detector-accuracy test, not an end-to-end scoring run: ground truth is used to choose "
+            "targets and to match detections. Segment recall counts every truth segment in the frame, including ones "
+            "too faint, short or overlapped to measure. The suspended-check reference is calibrated on simulator vacuum "
+            "frames at 80 kV. Step 4 (Sections 16\u201317) is the end-to-end test, and it bundles the protocol detector "
+            "with the Scherzer optics change against the stored legacy baseline.", bg=AMBER, border=RUST),
     Spacer(1, 3 * mm),
 ]
 
@@ -1219,19 +1284,23 @@ story += [
       "over the 25 evaluation specimens, which were not used to build the prior."),
     P("The results at a glance", "h2"),
     table(["Result", "Mean W1 (nm)", "Uncertainty", "Instrument time", "Source"],
-          [["Old recipe estimate", "1.700", "single run", "0 s", "earlier organiser benchmark"],
-           ["Old active imaging", "1.499", "single run", "20.9 s", "earlier organiser benchmark"],
-           ["Old fixed fields", "1.697", "single run", "36.8 s", "earlier organiser benchmark"],
-           ["New recipe estimate (mixture prior)", "0.437", "single run, seed 19", "0 s", "live temtwin"],
-           ["New active imaging, blend update", "0.470", "95% range 0.31 to 0.64 (3 seeds)", "21.0 s", "live temtwin"],
-           ["New active imaging, Bayesian update", "0.417", "95% range 0.26 to 0.60 (3 seeds)", "21.0 s", "live temtwin"],
-           ["New fixed baseline", "0.437", "95% range 0.28 to 0.60 (3 seeds)", "36.8 s", "live temtwin"]],
+          [["Legacy prior (old recipe)", "1.701", "single run", "0 s", "old organiser benchmark"],
+           ["Legacy active imaging", "1.499", "single run", "20.9 s", "old organiser benchmark"],
+           ["Legacy fixed fields", "1.697", "single run", "36.8 s", "old organiser benchmark"],
+           ["Mixture prior (reactor log only)", "0.437", "95% CI 0.28 to 0.60 (3 seeds)", "0 s", "temtwin, step 4"],
+           ["Protocol, active blend (CDF) update", "0.527", "95% CI 0.39 to 0.67 (3 seeds)", "21.2 s", "temtwin, step 4"],
+           ["Protocol, active Bayesian update", f"<b>{agg['active_posterior']['mean_w1_nm']:.3f}</b>",
+            f"95% CI {agg['active_posterior']['ci95_nm'][0]:.2f} to {agg['active_posterior']['ci95_nm'][1]:.2f} (3 seeds)",
+            "21.2 s", "temtwin, step 4"],
+           ["Protocol, fixed high-magnification fields", "0.748", "95% CI 0.64 to 0.88 (3 seeds)", "36.8 s", "temtwin, step 4"]],
           [54, 22, 50, 22, 24]),
     Spacer(1, 3 * mm),
-    P("The ranges in this table are wide because the specimens differ enormously from one another. A few have errors of 3 "
-      "to 6 nm, while most are below 0.5 nm. The table therefore cannot separate the strategies on its own. The paired "
-      "comparisons in the next subsections compare the same specimen under two strategies, and they are the comparisons "
-      "that carry the conclusions."),
+    P("For reference, the same 3-seed evaluation with the <b>legacy</b> detector gave prior 0.437, CDF blend 0.470, "
+      "Bayesian update 0.417, and fixed 0.437 nm. The prior is identical because it uses no images; the protocol changes "
+      "all three imaging rows. The ranges in the table are wide because the specimens differ enormously from one another: "
+      "a few have errors above 1 nm while most are below 0.5 nm. The table therefore cannot separate strategies on its own. "
+      "The paired comparisons in the next subsections compare the same specimen under two strategies, and they carry the "
+      "conclusions."),
     P("Result 1: the recipe estimate is the largest improvement", "h2"),
     guide("How to read the per-specimen chart", [
         "Horizontal axis: the 25 evaluation specimens, S1 to S25.",
@@ -1254,40 +1323,52 @@ story += [
       "compares two starting estimates made without any microscope time, on the same specimens and with the same scoring. Its "
       "main caveat is the one in Section 18: the rule that makes the estimate good is probably built into the simulator, so the "
       "size of the gain on real reactor logs is unknown."),
-    P("Result 2: blending measurements into the prior makes the estimate worse", "h2"),
-    P("The blend update (Method A) was run on three seeds. Its average error is 0.470 nm, compared with 0.437 nm for the recipe "
-      "alone, so imaging with this update increases the error on average. The paired comparison makes this precise. The blend is "
-      "worse than the recipe alone by 0.033 nm, with a 95% range of +0.004 to +0.069 nm. The range lies entirely above zero, so the "
-      "harm is statistically significant. The blend is worse than the recipe on 16 of the 25 specimens and better on 7."),
-    P("The single-seed run in Result 1 shows how this happens on one specimen. On S15 the recipe alone gives 1.32 nm, but after "
-      "the blend update the error rises to 2.05 nm. A few wide tubes are enough to pull the upper half of the curve up, because the "
-      "blend gives each of them weight relative to a prior worth only four pseudo-tubes. Across the three seeds, the blend's average "
-      "error ranges from 0.446 to 0.505 nm, so its result also depends on which random choices the run happened to make."),
+    P("Result 2: blending measurements into the prior still makes the estimate worse", "h2"),
+    P(f"The blend update (Method A) was run on three seeds with the protocol detector. Its average error is "
+      f"{agg['active_cdf']['mean_w1_nm']:.3f} nm, compared with {agg['prior']['mean_w1_nm']:.3f} nm for the recipe alone. "
+      f"The paired comparison makes this precise: the blend is worse by "
+      f"{pa['cdf_minus_prior']['mean_delta_nm']:+.3f} nm, with a 95% range of "
+      f"{pa['cdf_minus_prior']['ci95_nm'][0]:+.3f} to {pa['cdf_minus_prior']['ci95_nm'][1]:+.3f} nm. The range lies entirely "
+      f"above zero, so the harm is statistically significant. The blend is worse on "
+      f"{pa['cdf_minus_prior']['worse']} specimens, better on {pa['cdf_minus_prior']['better']}, and tied on "
+      f"{pa['cdf_minus_prior']['tied']}. The legacy detector gave the same direction and a smaller harm (+0.033 nm)."),
+    P("The mechanism is the same as before. A few measured tubes are enough to pull the curve away from the reactor-log shape, "
+      "because the blend gives each a non-trivial weight relative to a prior worth only a few pseudo-tubes. With the protocol "
+      "detector the widths of the matched tubes are much more accurate, but the blend still lets a small, unevenly sampled set "
+      "of tubes move the whole distribution. The per-seed blend means are 0.475, 0.520 and 0.586 nm, all above the prior."),
     P("Significance. The practical lesson is that a rule which lets measurements move the answer freely can make the answer worse, "
       "even when each individual measurement is reasonable. Imaging does not automatically help."),
-    P("Result 3: the Bayesian update beats the blend, but not clearly the recipe", "h2"),
-    P("Relative to the blend, the Bayesian update lowers the error by 0.053 nm on average, with a 95% range of \u22120.101 to "
-      "\u22120.013 nm. It is better than the blend on 17 of the 25 specimens and worse on 6. This is the clearest significant "
-      "difference between two imaging strategies in the project."),
-    P("Relative to the recipe alone, the picture is different. The Bayesian update averages 0.417 nm, which is 0.019 nm below the "
-      "recipe's 0.437 nm, but the range for that difference is \u22120.074 to +0.025 nm. It includes zero, so these data do not show "
-      "that imaging with the Bayesian update beats the recipe. It is better on only 6 specimens and worse on 17. The average gain comes "
-      "from three specimens: S25 (\u22120.40 nm), S8 (\u22120.33 nm) and S7 (\u22120.23 nm). The largest losses are on S9 (+0.21 nm), "
-      "S15 (+0.12 nm), S6 (+0.08 nm) and S24 (+0.05 nm)."),
-    P("This corrects an earlier statement in this project. Previous summaries described the Bayesian update as lowering the error "
-      "further below the recipe, or as making imaging help again. The average does fall, but the evidence supports a weaker claim: the "
-      "Bayesian update recovers the harm done by the blend and is roughly neutral relative to the recipe, with its gain concentrated on "
-      "a few specimens."),
-    P("Significance. The Bayesian update is the better of the two imaging methods, with a clear statistical margin. Whether it adds "
-      "anything over the recipe alone is undecided at this sample size. Answering that would need more specimens or a larger effect."),
-    P("Result 4: the fixed baseline is weak", "h2"),
-    P("The review asks for a stronger fixed baseline. The fixed policy here is a grid of high-magnification fields with no survey. Across "
-      "all specimens and seeds its distribution differs from the recipe by at most 0.017 nm, and its averages match the recipe's to three "
-      "decimal places. In other words it almost never detects a tube. Its 36.8 seconds are not a saving, because they are spent on empty "
-      "film. The archived organiser run agrees: the review reports four detections in 300 frames for the fixed baseline."),
-    P("The consequence is that 'imaging beats fixed imaging' is a weak statement. A fair test would compare against a fixed strategy that "
-      "also surveys and then targets, and that test has not been run. The results therefore show that the agent's imaging beats an empty "
-      "grid. They do not yet show that it beats a good fixed protocol."),
+    P("Result 3: with the protocol detector, the Bayesian update beats the recipe", "h2"),
+    P(f"Relative to the blend, the Bayesian update lowers the error by "
+      f"{abs(pa['posterior_minus_cdf']['mean_delta_nm']):.3f} nm on average, with a 95% range of "
+      f"{pa['posterior_minus_cdf']['ci95_nm'][0]:.3f} to {pa['posterior_minus_cdf']['ci95_nm'][1]:.3f} nm. It is better than "
+      f"the blend on {pa['posterior_minus_cdf']['better']} of the 25 specimens and worse on "
+      f"{pa['posterior_minus_cdf']['worse']}. This is the clearest difference between two imaging strategies."),
+    P(f"Relative to the recipe alone, the picture changed with the protocol detector. The Bayesian update averages "
+      f"{agg['active_posterior']['mean_w1_nm']:.3f} nm, which is "
+      f"{abs(pa['posterior_minus_prior']['mean_delta_nm']):.3f} nm below the recipe's {agg['prior']['mean_w1_nm']:.3f} nm. "
+      f"The 95% range for that difference is {pa['posterior_minus_prior']['ci95_nm'][0]:.3f} to "
+      f"{pa['posterior_minus_prior']['ci95_nm'][1]:.3f} nm, which lies below zero, so the improvement is statistically "
+      f"significant. It is better on {pa['posterior_minus_prior']['better']} specimens, worse on "
+      f"{pa['posterior_minus_prior']['worse']}, and tied on {pa['posterior_minus_prior']['tied']}. It also holds on each "
+      f"seed separately (0.370, 0.420 and 0.359 nm versus 0.437)."),
+    P("This corrects the earlier legacy-detector result. With the old detector, the Bayesian update averaged 0.417 nm, only "
+      "0.019 nm below the recipe, with a range (\u22120.074 to +0.025 nm) that included zero. The old detector read the inner "
+      "walls of multiwall tubes and under-read outer diameters by about 1.4 nm; that systematic error limited what the posterior "
+      "could learn. The protocol detector cuts outer MAE from 1.47 to 0.19 nm on identical validation frames, and the Bayesian "
+      "update now extracts a small, consistent improvement over the reactor-log prior."),
+    P("Significance. The Bayesian update is significantly better than both the recipe alone and the blend at this sample size. "
+      "The gain is modest (about 12% of the prior's mean error), and two specimens tie while eight get worse, so it is not a "
+      "guarantee on every sample. More specimens would be needed to estimate the true effect size precisely."),
+    P("Result 4: the fixed baseline remains weak", "h2"),
+    P(f"With the protocol detector the fixed policy now finds a mean of 2.51 tubes per run (1 of 75 runs found none), so it is no "
+      f"longer literally an empty grid. But its samples are poor: its average error is {agg['fixed']['mean_w1_nm']:.3f} nm, "
+      f"{pa['fixed_minus_prior']['mean_delta_nm']:+.3f} nm worse than the recipe alone (95% CI "
+      f"{pa['fixed_minus_prior']['ci95_nm'][0]:+.3f} to {pa['fixed_minus_prior']['ci95_nm'][1]:+.3f}). The CDF blend applied to "
+      f"those fixed-field detections is what drives the error up. Under the legacy detector the fixed policy almost never detected "
+      f"a tube and its mean matched the prior at 0.437 nm."),
+    P("The consequence is still that a fair comparison needs a fixed strategy that also surveys and targets. The fixed grid here "
+      "is not that baseline, and the active policy's advantage over it should not be over-read."),
     P("Result 5: the time trade-off", "h2"),
     P("The archived organiser run gives the clearest picture of the time trade-off, and its figures are shown below. The active curve falls "
       "from 1.70 nm to about 1.50 nm over roughly 20 seconds, in steps, and each step is a detection that moved the estimate. The fixed "
@@ -1325,10 +1406,11 @@ story += fig("02_per_specimen_w1.png",
 story += [
     P("What the results say", "h2"),
     callout("Summary of Section 16",
-            "The recipe estimate is the largest single improvement, and it costs no microscope time. Imaging with a blend update makes "
-            "the estimate significantly worse. A Bayesian update that changes only the spread and the second population is significantly better "
-            "than the blend, but is not clearly better than the recipe alone. The imaging gain over fixed fields is real against this baseline, "
-            "but the baseline is not demanding. Section 17 explains how confident each of these statements can be.", bg=GREEN, border=TEAL),
+            "The recipe estimate is the largest single improvement, and it costs no microscope time. With the literature protocol "
+            "detector, the Bayesian update now lowers the mean error significantly from 0.437 to 0.383 nm (paired \u22120.054 nm, "
+            "95% CI \u22120.111 to \u22120.012 nm), while the CDF blend (+0.090 nm) and fixed imaging (+0.312 nm) are significantly "
+            "worse than the recipe alone. The gain over the recipe is small: about 12% of its mean error. Section 17 explains how "
+            "confident each of these statements can be.", bg=GREEN, border=TEAL),
     Spacer(1, 3 * mm),
 ]
 
@@ -1357,9 +1439,9 @@ story += [
     P("The unit of resampling is the specimen, not the individual run. The three seeds of one specimen are not independent: they "
       "share the same geometry and the same recipe. Treating each seed as an independent sample would make the intervals look "
       "narrower than they are. An earlier version of the paired comparison did exactly that, and it has been replaced here. For the "
-      "Bayesian-minus-blend comparison the earlier interval was \u22120.087 to \u22120.022 nm; the specimen-level interval is "
-      "\u22120.101 to \u22120.013 nm. The conclusion, that the difference is significant, is unchanged, but the uncertainty is larger "
-      "than previously reported."),
+      "protocol run's Bayesian-minus-blend comparison the run-level interval was \u22120.202 to \u22120.088 nm; the specimen-level "
+      "interval is \u22120.218 to \u22120.077 nm. The conclusion, that the difference is significant, is unchanged, but the "
+      "uncertainty is larger than the run-level calculation suggests."),
     P("Figure: means with intervals, and error over time", "h2"),
     guide("How to read the two-panel figure", [
         "Left panel: the average final error for each strategy across 25 specimens and three seeds. Each black bar is the 95% range for "
@@ -1372,48 +1454,65 @@ story += fig("rec_06_multiseed.png",
              "Left: mean W1 per strategy with 95% intervals (three seeds). Right: mean W1 against instrument time for the same strategies.",
              width_mm=150, wide=True)
 story += [
-    P("Reading the left panel. The four bars are close together and their ranges overlap almost completely. Read by eye, the chart "
-      "suggests that no strategy is better than any other. That reading is misleading, because the variation between specimens is large "
-      "and is shared by every strategy. The paired comparisons below remove that shared variation, and they are the right test."),
-    P("Reading the right panel. The blend curve rises from 0.432 nm in the first five seconds to 0.480 nm in the window from 20 to 25 "
-      "seconds, so imaging makes it worse as more measurements arrive. The Bayesian curve falls from 0.430 nm to 0.402 nm between 15 and "
-      "20 seconds, then rises to 0.447 nm in the last window. The fixed curve is flat at 0.437 nm."),
+    P("Reading the left panel. The protocol run separates the strategies clearly: the Bayesian update is lowest (0.383 nm), below the "
+      "prior (0.437 nm), while the CDF blend (0.527 nm) and fixed fields (0.748 nm) are higher. The individual intervals still overlap, "
+      "because specimen-to-specimen variation is large and shared across strategies; the paired comparisons below remove that shared "
+      "variation and are the right test."),
+    P("Reading the right panel (protocol run). The CDF blend rises from 0.438 nm in the first five seconds to 0.492 nm in the last "
+      "window, so imaging makes it worse as more measurements arrive. The Bayesian curve falls from 0.428 to 0.380 nm in the 10\u201315 s "
+      "window, then rises to 0.444 nm in the last window. The fixed curve rises from 0.440 to 0.692 nm."),
     P("Two cautions apply to the right panel. First, each point averages a different set of runs. The number of records falls from 250 in "
-      "the first window to 93 in the last, because runs stop at different times. The final point of each curve therefore rests on the runs "
+      "the first window to 94 in the last, because runs stop at different times. The final point of each curve therefore rests on the runs "
       "that lasted longest and is not directly comparable with the first. Second, the rebound of the Bayesian curve in its last window cannot "
       "be separated from this composition effect with the data available. It should not be read as the method getting worse at the end."),
     P("The paired comparisons", "h2"),
-    table(["Comparison", "Mean difference (nm)", "95% range (nm)", "Specimens better", "Specimens worse", "Verdict"],
-          [["Blend minus recipe", "+0.033", "+0.004 to +0.069", "7", "16", "Significantly worse"],
-           ["Bayesian minus recipe", "\u22120.019", "\u22120.074 to +0.025", "6", "17", "Not distinguishable from zero"],
-           ["Bayesian minus blend", "\u22120.053", "\u22120.101 to \u22120.013", "17", "6", "Significantly better"]],
-          [40, 26, 34, 24, 24, 24]),
+    table(["Comparison", "Mean difference (nm)", "95% range (nm)", "Better", "Worse", "Tied", "Verdict"],
+          [["Blend minus recipe", f"{pa['cdf_minus_prior']['mean_delta_nm']:+.3f}",
+            f"{pa['cdf_minus_prior']['ci95_nm'][0]:+.3f} to {pa['cdf_minus_prior']['ci95_nm'][1]:+.3f}",
+            str(pa['cdf_minus_prior']['better']), str(pa['cdf_minus_prior']['worse']),
+            str(pa['cdf_minus_prior']['tied']), "Significantly worse"],
+           ["Bayesian minus recipe", f"{pa['posterior_minus_prior']['mean_delta_nm']:+.3f}",
+            f"{pa['posterior_minus_prior']['ci95_nm'][0]:+.3f} to {pa['posterior_minus_prior']['ci95_nm'][1]:+.3f}",
+            str(pa['posterior_minus_prior']['better']), str(pa['posterior_minus_prior']['worse']),
+            str(pa['posterior_minus_prior']['tied']), "Significantly better (small)"],
+           ["Bayesian minus blend", f"{pa['posterior_minus_cdf']['mean_delta_nm']:+.3f}",
+            f"{pa['posterior_minus_cdf']['ci95_nm'][0]:+.3f} to {pa['posterior_minus_cdf']['ci95_nm'][1]:+.3f}",
+            str(pa['posterior_minus_cdf']['better']), str(pa['posterior_minus_cdf']['worse']),
+            str(pa['posterior_minus_cdf']['tied']), "Significantly better"],
+           ["Fixed minus recipe", f"{pa['fixed_minus_prior']['mean_delta_nm']:+.3f}",
+            f"{pa['fixed_minus_prior']['ci95_nm'][0]:+.3f} to {pa['fixed_minus_prior']['ci95_nm'][1]:+.3f}",
+            str(pa['fixed_minus_prior']['better']), str(pa['fixed_minus_prior']['worse']),
+            str(pa['fixed_minus_prior']['tied']), "Significantly worse"]],
+          [40, 24, 36, 18, 18, 14, 36]),
     Spacer(1, 3 * mm),
-    P("A negative difference means the first method has the lower error. 'Specimens better' counts specimens whose average over "
-      "the three seeds is lower under the first method. The table is the core of the statistical argument. It shows that the blend harms "
-      "the estimate in a way that is unlikely to be chance, that the Bayesian update is clearly better than the blend, and that the Bayesian "
-      "update is not clearly better than the recipe."),
+    P("A negative difference means the first method has the lower error. 'Better' and 'Worse' count specimens whose average over "
+      "the three seeds is lower or higher under the first method; ties occur when the two methods give the same W1 on that specimen. "
+      "The table is the core of the statistical argument. The protocol detector makes the Bayesian update significantly better than "
+      "the recipe alone, but the effect is small (\u22120.054 nm), while the CDF blend and fixed fields are significantly worse. Under "
+      "the legacy detector the Bayesian-minus-recipe difference was \u22120.019 nm with a range of \u22120.074 to +0.025 nm, so the "
+      "protocol changed that verdict from 'not distinguishable' to 'small but significant'."),
     P("How large is the effect?", "h2"),
     P("Statistical significance says a difference is probably real. It says nothing about whether the difference matters. The Bayesian-"
-      "minus-blend gap of 0.053 nm is about 11% of the Bayesian error (0.417 nm). The blend's harm of 0.033 nm is about 8% of the recipe "
-      "error. The specimens' tubes range from about 1 to 8 nm, so both effects are a few per cent of a typical tube's diameter. Whether that "
-      "matters depends on the tolerance a factory needs, which the challenge does not state. For quality control against a fixed specification, "
-      "a 0.05 nm average gap is usually small, but it is not negligible if the specification is tight."),
+      "minus-recipe gap of 0.054 nm is about 12% of the prior error (0.437 nm). The Bayesian-minus-blend gap of 0.144 nm is about 38% of "
+      "the Bayesian error (0.383 nm), and the blend's harm of 0.090 nm is about 21% of the prior error. The specimens' tubes range from "
+      "about 1 to 8 nm, so the gain over the prior is a small fraction of a typical tube's diameter. Whether that matters depends on the "
+      "tolerance a factory needs, which the challenge does not state. For quality control against a fixed specification, a 0.05 nm average "
+      "gap is usually small, but it is not negligible if the specification is tight."),
     P("What the sample can and cannot resolve", "h2"),
-    P("The design has three seeds and 25 specimens. The seed-to-seed spread of the blend average is about 0.06 nm (from 0.446 to 0.505 nm), "
-      "which is larger than the Bayesian-minus-recipe gap. That is why three seeds were used rather than one: a single seed could rank the "
-      "methods differently depending on which seed was chosen. The limit is the number of specimens. With 25 specimens, a true difference "
-      "smaller than about 0.03 nm cannot be reliably detected, and that bounds what can be said about the Bayesian update relative to the "
-      "recipe."),
+    P("The design has three seeds and 25 specimens. The seed-to-seed spread of the Bayesian average is about 0.06 nm (0.359 to 0.420 nm), "
+      "which is similar in size to the Bayesian-minus-recipe gap. That is why three seeds were used rather than one: a single seed could rank "
+      "the methods differently depending on which seed was chosen. The limit is the number of specimens. With 25 specimens, a true difference "
+      "smaller than about 0.03 nm cannot be reliably detected, and the observed 0.054 nm gain is only about twice that threshold."),
     P("What the evaluation establishes, and what it does not", "h2"),
     callout("Established at this sample size",
-            "(1) Imaging with a blend update makes the estimate significantly worse than the recipe alone. (2) The Bayesian update is "
-            "significantly better than the blend. (3) Both imaging methods are judged against a weak fixed baseline, so the gain over fixed "
-            "imaging is a limited claim.", bg=GREEN, border=TEAL),
+            "(1) With the protocol detector, the Bayesian update beats the recipe alone by a small but statistically significant margin. "
+            "(2) The Bayesian update is significantly better than the CDF blend. (3) The CDF blend makes the estimate significantly worse than "
+            "the recipe alone. (4) The fixed grid is much worse than the recipe under the protocol detector.", bg=GREEN, border=TEAL),
     callout("Not established",
-            "(1) That imaging with the Bayesian update beats the recipe alone with confidence. (2) That the recipe rule transfers to real "
-            "reactor logs. (3) That the time saving holds against a strong fixed protocol. (4) That the width correction generalises to "
-            "specimens it was not fitted on.", bg=AMBER, border=RUST),
+            "(1) That the gain transfers to real reactor logs or real TEM data. (2) That the detector alone, without the Scherzer optics "
+            "change, produces the same end-to-end gain (step 4 bundles the two). (3) That the time saving holds against a strong fixed "
+            "protocol that also surveys and targets. (4) That the width correction generalises to specimens it was not fitted on, or that "
+            "step 4's internal held-out W1 matches a new organiser encrypted-set score.", bg=AMBER, border=RUST),
     Spacer(1, 3 * mm),
 ]
 
@@ -1426,30 +1525,38 @@ story += [
     P("Principle 1: a free estimate that encodes physics does most of the work. The recipe rule cut the average error from 1.70 nm to "
       "0.44 nm at no microscope cost. It improved 21 of the 25 specimens, and the largest gains came where the old method was worst (Result 1)."),
     P("Principle 2: let evidence change only what it can inform. The blend, which lets a measurement move any part of the curve, is "
-      "significantly worse than the recipe. The Bayesian update fixes the main population and updates only the spread and the second-"
-      "population weight. It is significantly better than the blend, though not clearly better than the recipe (Results 2 and 3)."),
-    P("Principle 3: measure a tool before trusting it. The detector finds about one tube in eight and under-reads wide tubes by up to 1.4 nm. "
-      "These two numbers set the ceiling on what imaging can add. They were found only because the detector was tested against ground truth."),
+      "significantly worse than the recipe under both detectors. The Bayesian update fixes the main population and updates only the spread "
+      "and the second-population weight. It is significantly better than the blend, and with the protocol detector it is now also "
+      "significantly better than the recipe alone \u2014 by a modest 0.054 nm (Results 2 and 3)."),
+    P("Principle 3: measure a tool before trusting it. The legacy detector found about one tube in eight and under-read wide tubes by up to "
+      "1.9 nm. Testing it against ground truth revealed that it was locking onto the inner walls of multiwall tubes. The literature "
+      "protocol fixes that width bias (outer MAE 1.47 to 0.19 nm on identical frames) and turns the Bayesian update into a small but "
+      "significant gain. Measurement accuracy of the instrument matters: fixing the detector changed the end-to-end conclusion."),
     P("Limitations, stated plainly", "h2"),
     B("<b>The recipe rule may be a feature of the simulator.</b> The simulated specimens follow the 0.85 catalyst rule closely. Real reactor "
       "logs are noisier and may not follow it, so the gain on real samples is likely to be smaller. No real logs were available to check."),
     B("<b>The prior was tuned on training specimens, but the direction was chosen with evaluation results in view.</b> The mixture constants were "
       "fitted on the 33 training specimens only. Its error there, about 0.52 nm, is close to its error on the evaluation specimens, about 0.44 nm, "
       "which suggests the evaluation set was not unusually easy. The review that prompted the change had, however, seen the evaluation results."),
-    B("<b>The detector is the main bottleneck.</b> Recall is about 12%, and the width bias grows with diameter. The width correction was fitted and "
-      "checked on the same training specimens."),
+    B("<b>Recall is still the bottleneck.</b> The protocol detector's segment recall is 21.9% (legacy 24.1%), and 18 of 75 active runs "
+      "found no tube at all. The width bias is fixed for matched detections, but the agent still measures only about 3.7 tubes per run."),
+    B("<b>Step 4 bundles the detector and the optics change.</b> The protocol run uses the new detector at Scherzer defocus; the stored legacy "
+      "baseline used the old detector at its original defocus. Step 3 isolates the detector on identical frames, but the end-to-end W1 gain "
+      "cannot be attributed to the detector alone."),
+    B("<b>The Bayesian gain is small.</b> The protocol gives a paired improvement of 0.054 nm (about 12% of the prior error) over 25 specimens "
+      "and three seeds, with 8 specimens worse and 2 tied. It is statistically significant but modest, and it rests on an internal held-out W1 "
+      "rather than a new organiser encrypted-set score."),
     B("<b>Length is not yet estimated.</b> Traced pieces are 9 to 47 times shorter than the true tube lengths on the four specimens checked (Section 14)."),
     B("<b>The fixed baseline is weak</b> (Result 4), so the gain over fixed imaging is a limited claim."),
     B("<b>The empty-survey cap was never tested</b> in a benchmark run (Section 13)."),
-    B("<b>The Bayesian update is not significantly better than the recipe alone</b> at 25 specimens and three seeds (Section 17)."),
     B("<b>Only a simulator was used.</b> Real instruments add drift, contamination and beam damage that are not modelled, and the simulated camera "
       "noise may differ from a real one."),
-    B("<b>Recall scoring is approximate.</b> Matching uses diameter, not position, and a tube is counted once for each frame that shows it (Section 15)."),
+    B("<b>Validation recall is approximate.</b> Matching uses geometry and diameter, and a tube is counted once for each frame that shows it (Section 15)."),
     P("What would change these conclusions", "h2"),
     P("The conclusions would change if real reactor logs showed the recipe rule weakening, which would shrink the prior's advantage. They would also "
-      "change if a strong fixed survey protocol matched the agent's time per unit of gain, or if more specimens showed the Bayesian update beating the "
-      "recipe by more than about 0.03 nm. The width correction, when tested on evaluation specimens, could also fail to reduce the bias. Each of these is "
-      "a specific prediction that can be checked, and the next steps in Section 19 are designed to check them."),
+      "change if a strong fixed survey protocol matched the agent's time per unit of gain, or if a detector-only run at fixed legacy defocus did not "
+      "reproduce the protocol gain. The width correction was fitted for the legacy detector; its interaction with the protocol detector should be "
+      "rechecked. Each of these is a specific prediction that can be checked, and the next steps in Section 19 are designed to check them."),
     Spacer(1, 3 * mm),
 ]
 
@@ -1457,8 +1564,8 @@ story += [
 story += [
     P("19 &nbsp; Future work", "h1"),
     P("The results point clearly at where effort would pay off next, roughly in priority order:"),
-    B("<b>A better tube-finder.</b> Raising recall above 12%, especially for thin tubes, would "
-      "unlock far more measurements per frame and is the single highest-leverage improvement."),
+    B("<b>A better tube-finder.</b> Raising segment recall above the protocol's 22% (and reducing the 24% of active runs "
+      "that find no tube) would unlock far more measurements per frame and is the single highest-leverage improvement."),
     B("<b>Learn the detector and calibration from labelled simulator frames.</b> The simulator can "
       "generate images with known answers, which is ideal training data for a stronger, less "
       "biased detector."),
@@ -1481,21 +1588,24 @@ faqs = [
     ("Why does a better starting guess matter so much? Isn't the microscope the point?",
      "The microscope is expensive, so every image you can avoid is valuable. If a free, recipe-based "
      "estimate is already very accurate, you only need images to fine-tune it. Our results show "
-     "exactly this: the free estimate does most of the work, and images help only when used "
-     "carefully. Spending less time for a better answer is precisely the challenge's goal."),
+     "exactly this: the free estimate does most of the work, and with the literature protocol detector "
+     "the Bayesian update adds a small but significant improvement. Spending less time for a better "
+     "answer is precisely the challenge's goal."),
     ("If the agent never sees the true geometry, how can we say it is accurate?",
      "The simulator knows the truth and uses it only to <i>score</i> the agent after the fact, and "
      "to calibrate tools during development on the training specimens. The agent itself only ever "
      "sees images and the reactor recipe \u2014 the same information a real operator would have."),
     ("Why measure the detector's recall instead of just trusting it?",
-     "Because trusting an unverified tool hides problems. Measuring recall revealed that the "
-     "detector finds only about one tube in eight and under-measures width \u2014 which tells us the "
-     "single most useful thing to improve next, and lets us calibrate away the width error now."),
+     "Because trusting an unverified tool hides problems. Measuring recall and width against simulator "
+     "truth revealed that the legacy detector found only about one tube in eight and under-read wide "
+     "tubes because it locked onto inner walls. That diagnosis led to the literature protocol, which "
+     "cuts outer MAE from 1.47 to 0.19 nm while still finding about one tube in five by segment recall."),
     ("Why repeat the experiment over several seeds?",
      "Randomness (where the agent looks, image noise) means one run can be lucky or unlucky. "
      "Repeating over seeds and reporting a confidence interval tells us whether a measured "
-     "difference is real or just noise \u2014 which is how we could confidently say the Bayesian update "
-     "genuinely beats the simpler blend."),
+     "difference is real or just noise \u2014 which is how we could say the Bayesian update beats the "
+     "simpler blend, and now also beats the recipe by a small but significant margin with the "
+     "protocol detector."),
     ("Would this work on a real microscope?",
      "The method is designed to transfer, and the simulator is realistic, but real instruments add "
      "effects (drift, contamination, beam damage, noisier recipe logs) that would reduce "
@@ -1544,25 +1654,37 @@ story += [
 ]
 
 # ============================ APPENDIX A: PER-SPECIMEN ============================
-if ps_rows:
+_ms_csv = DATA / "multiseed_per_specimen.csv"
+_ms_rows = []
+if _ms_csv.exists():
+    _raw = list(csv.DictReader(_ms_csv.open()))
+    _by = {}
+    for _r in _raw:
+        if _r["config"] in ("prior", "active_posterior"):
+            _by.setdefault(_r["specimen"], {}).setdefault(_r["config"], []).append(float(_r["w1_nm"]))
+    for _spec in sorted(_by, key=lambda s: int(s[1:])):
+        if "prior" in _by[_spec] and "active_posterior" in _by[_spec]:
+            _p = sum(_by[_spec]["prior"]) / len(_by[_spec]["prior"])
+            _a = sum(_by[_spec]["active_posterior"]) / len(_by[_spec]["active_posterior"])
+            _ms_rows.append({"specimen": _spec, "prior": _p, "active": _a, "gain": _a - _p})
+if _ms_rows:
     story += [
         Spacer(1, 7 * mm),
-        P("Appendix A &nbsp; Per-specimen results (live simulator)", "h1"),
-        P("Final Wasserstein-1 distance (nm) for each of the 25 evaluation specimens, from the "
-          "live temtwin run: the recipe-based estimate alone (prior) and after imaging (active), "
-          "with the gain from imaging. A positive gain means imaging helped; negative means it hurt "
-          "(e.g. S15, where a detector error made imaging worse \u2014 see Section 15). Lower W1 is "
-          "better throughout."),
+        P("Appendix A &nbsp; Per-specimen results (protocol detector, 3 seeds)", "h1"),
+        P("Final Wasserstein-1 distance (nm) for each of the 25 evaluation specimens, averaged over "
+          "the three seeds with the literature protocol detector: the recipe-based estimate alone "
+          "(prior) and after active imaging with the Bayesian update, with the gain from imaging. "
+          "A negative gain means imaging helped; a positive gain means it hurt. Lower W1 is better "
+          "throughout."),
     ]
-    half = (len(ps_rows) + 1) // 2
-    left, right = ps_rows[:half], ps_rows[half:]
+    half = (len(_ms_rows) + 1) // 2
+    left, right = _ms_rows[:half], _ms_rows[half:]
 
     def _mk(rows):
-        return [[r["specimen"], f"{float(r['prior_w1_nm']):.3f}",
-                 f"{float(r['active_w1_nm']):.3f}", f"{float(r['active_gain_vs_prior_nm']):+.3f}"]
+        return [[r["specimen"], f"{r['prior']:.3f}", f"{r['active']:.3f}", f"{r['gain']:+.3f}"]
                 for r in rows]
 
-    hdr = ["Specimen", "Prior", "Active", "Gain"]
+    hdr = ["Specimen", "Prior", "Active", "Change"]
     t_left = table(hdr, _mk(left), [22, 20, 20, 20])
     t_right = table(hdr, _mk(right), [22, 20, 20, 20])
     side = Table([[t_left, t_right]], colWidths=[86 * mm, 86 * mm])
@@ -1570,9 +1692,9 @@ if ps_rows:
                               ("LEFTPADDING", (0, 0), (-1, -1), 0),
                               ("RIGHTPADDING", (0, 0), (0, 0), 6)]))
     story += [side, Spacer(1, 4 * mm),
-              P(f"Mean over all 25 specimens: prior {dt['prior']['mean_w1_nm']:.3f} nm, "
-                f"active {dt['active']['mean_w1_nm']:.3f} nm (single-seed run, seed 19). The "
-                f"multi-seed means and confidence intervals are in Section 17.", "small")]
+              P(f"Mean over all 25 specimens: prior {agg['prior']['mean_w1_nm']:.3f} nm, "
+                f"active Bayesian {agg['active_posterior']['mean_w1_nm']:.3f} nm (protocol detector, "
+                f"3 seeds). The paired intervals are in Section 17.", "small")]
 
 # ============================ build ============================
 doc = ReportDoc(str(PDF), pagesize=A4,

@@ -50,6 +50,8 @@ def main():
     ap.add_argument("--frames", type=int, default=12)
     ap.add_argument("--pixels", type=int, default=384)
     ap.add_argument("--samples", nargs="+")
+    ap.add_argument("--detector", choices=("protocol", "legacy"), default="protocol")
+    ap.add_argument("--voltage-kv", type=float, choices=(80.0, 60.0), default=80.0)
     args = ap.parse_args()
 
     # Model selection on training only.
@@ -79,7 +81,8 @@ def main():
             for cname, (policy, upd) in configs.items():
                 if policy == "prior":
                     rows.append({"specimen": path.stem, "seed": seed, "config": cname,
-                                 "w1_nm": w1(prior, target), "time_s": 0.0, "frames": 0})
+                                 "w1_nm": w1(prior, target), "time_s": 0.0, "frames": 0,
+                                 "tubes": 0, "detection_fields": 0})
                     curves[cname].append((0.0, w1(prior, target)))
                     continue
                 scope, _ = A.open_specimen(path, args.pixels, seed)
@@ -87,13 +90,17 @@ def main():
                 if upd == "posterior":
                     posterior_fn = (lambda obs, _l=log: posterior_update(model, _l, obs,
                                                                          confidence_floor=0.5))
-                dist, records, _ = A.experiment(
+                dist, records, measurements = A.experiment(
                     scope, prior, policy=policy, frames=args.frames, seed=seed,
-                    posterior=posterior_fn)
+                    posterior=posterior_fn, detector=args.detector,
+                    voltage_v=args.voltage_kv * 1000.0)
                 final_t = records[-1][0]
+                n_tubes = len(measurements)
+                n_detection_frames = len({m["frame"] for m in measurements})
                 rows.append({"specimen": path.stem, "seed": seed, "config": cname,
                              "w1_nm": w1(dist, target), "time_s": final_t,
-                             "frames": len(records) - 1})
+                             "frames": len(records) - 1, "tubes": n_tubes,
+                             "detection_frames": n_detection_frames})
                 for (t, q, *_rest) in records:
                     curves[cname].append((float(t), w1(q, target)))
             print(f"{path.stem} seed {seed} done", flush=True)
@@ -108,11 +115,18 @@ def main():
                 per_spec.setdefault(r["specimen"], []).append(r["w1_nm"])
         spec_means = [float(np.mean(v)) for v in per_spec.values()]
         lo, hi = bootstrap_ci(spec_means)
-        times = [r["time_s"] for r in rows if r["config"] == cname]
+        config_rows = [r for r in rows if r["config"] == cname]
+        times = [r["time_s"] for r in config_rows]
+        tubes = [r["tubes"] for r in config_rows]
+        detection_frames = [r["detection_frames"] for r in config_rows]
         agg[cname] = {"mean_w1_nm": round(float(np.mean(spec_means)), 4),
                       "median_w1_nm": round(float(np.median(spec_means)), 4),
                       "ci95_nm": [round(lo, 4), round(hi, 4)],
                       "mean_time_s": round(float(np.mean(times)), 2),
+                      "mean_tubes": round(float(np.mean(tubes)), 3),
+                      "mean_detection_frames": round(float(np.mean(detection_frames)), 3),
+                      "zero_tube_runs": int(sum(t == 0 for t in tubes)),
+                      "n_runs": len(config_rows),
                       "n_specimens": len(spec_means), "n_seeds": len(args.seeds)}
 
     # Paired delta: active_posterior vs active_cdf (same specimens/seeds).
@@ -137,6 +151,7 @@ def main():
     result = {
         "description": "Multi-seed held-out evaluation with bootstrap CIs (implementation).",
         "seeds": args.seeds, "frames": args.frames, "pixels": args.pixels,
+        "detector": args.detector, "voltage_kv": args.voltage_kv,
         "mixture_params": model["params"], "mixture_training_w1_nm": round(model["train_w1_nm"], 4),
         "aggregates": agg,
         "paired_posterior_minus_cdf": paired("active_posterior", "active_cdf"),
@@ -148,7 +163,8 @@ def main():
     data.mkdir(parents=True, exist_ok=True)
     (data / "multiseed_eval.json").write_text(json.dumps(result, indent=2) + "\n")
     with (data / "multiseed_per_specimen.csv").open("w", newline="") as f:
-        wr = csv.DictWriter(f, fieldnames=["specimen", "seed", "config", "w1_nm", "time_s", "frames"])
+        wr = csv.DictWriter(f, fieldnames=["specimen", "seed", "config", "w1_nm", "time_s",
+                                           "frames", "tubes", "detection_frames"])
         wr.writeheader()
         wr.writerows(rows)
 

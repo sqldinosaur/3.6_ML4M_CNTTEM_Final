@@ -150,6 +150,10 @@ _sl_path = DATA / "survey_lengths.json"
 sl = json.loads(_sl_path.read_text()) if _sl_path.exists() else None
 _ms_path = DATA / "multiseed_eval.json"
 ms = json.loads(_ms_path.read_text()) if _ms_path.exists() else None
+_pa_path = DATA / "multiseed_paired_analysis.json"
+pa = json.loads(_pa_path.read_text()) if _pa_path.exists() else None
+_pv_path = DATA / "protocol_validation.json"
+pv = json.loads(_pv_path.read_text()) if _pv_path.exists() else None
 _has_fig = lambda name: (VIS / name).exists()
 
 story = []
@@ -189,7 +193,26 @@ if dt:
     update.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), AMBER),
                                 ("BOX", (0, 0), (-1, -1), 0.8, RUST),
                                 ("TOPPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 0), (-1, -1), 10)]))
-    story += [update, Spacer(1, 8 * mm)]
+    story += [update, Spacer(1, 5 * mm)]
+
+if ms and pa and "active_posterior" in ms["aggregates"]:
+    _pp = pa["posterior_minus_prior"]
+    _a = ms["aggregates"]
+    _prot = Table([[Paragraph(
+        "<b>Literature protocol update — step 4 results</b><br/>"
+        "The new detector (outer wall edge next to the Fresnel fringe, inner wall minima, Scherzer "
+        "defocus, straight/FFT/suspended checks) was validated on identical frames and rerun over "
+        "the same 3 seeds \u00d7 25 specimens:<br/>"
+        f"outer MAE <b>{pv['legacy']['outer']['mae_nm']:.2f} \u2192 {pv['protocol']['outer']['mae_nm']:.2f} nm</b>; "
+        f"Bayesian update <b>{_a['active_posterior']['mean_w1_nm']:.3f} nm</b> vs prior "
+        f"{_a['prior']['mean_w1_nm']:.3f} nm "
+        f"(paired {_pp['mean_delta_nm']:+.3f} nm, 95% CI {_pp['ci95_nm'][0]:+.3f} to {_pp['ci95_nm'][1]:+.3f}, "
+        "excludes zero). See §0f.",
+        st("updtxt", fontSize=10, leading=15, alignment=TA_CENTER))]], colWidths=[165 * mm])
+    _prot.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), LIGHT),
+                               ("BOX", (0, 0), (-1, -1), 0.8, NAVY),
+                               ("TOPPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 0), (-1, -1), 10)]))
+    story += [_prot, Spacer(1, 8 * mm)]
 
 story += [Paragraph("Companion files: <b>cnt_3_6_solution.ipynb / .html</b> (executed notebook) · "
                     "<b>results_data/</b> (result tables) · "
@@ -248,7 +271,7 @@ if dt:
        f"<i>cab-ucf/tem_cnt_data</i> eval split; the mixture constants give a training-only mean W1 of "
        f"<b>{dt.get('mixture_training_w1_nm', 0):.3f} nm</b>. A partial same-machine re-run of the legacy "
        "RBF prior reproduced the published figures exactly (e.g. S7 = 3.741, S9 = 6.244), validating the "
-       "setup. Offline, <i>python3 -m pytest tests/ -q</i> passes 32 tests (mixture/posterior math, survey-cap and length tracing, "
+       "setup. Offline, <i>python3 -m pytest tests/ -q</i> passes 43 tests (mixture/posterior math, survey-cap and length tracing, "
        "and the existing physics layer). Build steps are in <b>SETUP.md</b>; full numbers in "
        "<b>output/results_data/</b> and <b>§ Appendix D</b>."),
      callout("Honest caveats",
@@ -329,9 +352,10 @@ if dc or sl or _has_fig("rec_04_detector_recall.png"):
         _rec_bits += [P("<i>measure.survey_lengths()</i> traces elongated features in survey frames "
                         "and flags edge-touching tubes as censored; the aggregate evaluation is pending.")]
     _rec_bits += [callout("Status",
-        "All six recommendations are implemented, tested (32 offline tests pass) and run live on "
+        "All six recommendations are implemented, tested (43 offline tests pass) and run live on "
         "temtwin.  Rec 6 (multi-seed held-out evaluation with bootstrap confidence intervals, "
-        "W1-vs-time and a paired posterior-vs-CDF comparison) is reported in section 0e.", bg=LIGHT)]
+        "W1-vs-time and a paired posterior-vs-CDF comparison) is reported in section 0e; the "
+        "literature protocol detector and its step-4 rerun are reported in section 0f.", bg=LIGHT)]
 story += _rec_bits
 
 # ---------------------------------------------------------------- 0d TEM experimentation
@@ -387,10 +411,11 @@ story += [
       "reports the mean per strategy with a <b>bootstrap 95% confidence interval</b>, a paired "
       "posterior-vs-CDF comparison, and a W1-vs-instrument-time curve."),
     P("Why it is slow", "h2"),
-    P("The cost is almost entirely the simulator forming images: every frame is a multislice "
-      "physics calculation.  Running roughly nine imaging passes over 25 specimens (the posterior "
-      "strategy adds a grid-posterior per field on top) takes on the order of an hour of wall-clock "
-      "time on this machine, even though each policy only spends ~21 s of simulated instrument time."),
+    P("The cost is almost entirely the simulator forming images plus the new detector scanning "
+      "rotated strip profiles: every frame is a multislice physics calculation.  Running three "
+      "policies over 25 specimens \u00d7 3 seeds takes on the order of two to two-and-a-half hours "
+      "of wall-clock time on this machine with the protocol detector, even though each policy only "
+      "spends ~21 s of simulated instrument time."),
     callout("What it changes (and what it does not)",
             "This run buys <b>statistical credibility</b> \u2014 error bars instead of a single number "
             "\u2014 which directly answers the review's criticism that the original result came from one "
@@ -412,27 +437,117 @@ if ms:
                              f"[{a['ci95_nm'][0]:.3f}, {a['ci95_nm'][1]:.3f}]",
                              f"{a['mean_time_s']:.1f}"])
     pd_ = ms["paired_posterior_minus_cdf"]
+    _pp_txt = ""
+    _pc_delta, _pc_lo, _pc_hi = (abs(pd_["mean_delta_nm"]), pd_["ci95_nm"][0], pd_["ci95_nm"][1])
+    if pa:
+        _p = pa["posterior_minus_prior"]
+        _pc = pa["posterior_minus_cdf"]
+        _pc_delta, _pc_lo, _pc_hi = abs(_pc["mean_delta_nm"]), _pc["ci95_nm"][0], _pc["ci95_nm"][1]
+        _pp_txt = (f" Paired against the prior alone, the posterior update is "
+                   f"<b>{_p['mean_delta_nm']:+.3f} nm</b> "
+                   f"(95% CI {_p['ci95_nm'][0]:+.3f} to {_p['ci95_nm'][1]:+.3f}, excludes zero; "
+                   f"better on {_p['better']} of 25 specimens).")
     story += [
         P("Live results", "h2"),
         P(f"Over {len(ms['seeds'])} seeds {tuple(ms['seeds'])} on the 25 eval specimens, mean W1 "
           f"with 95% bootstrap confidence intervals:"),
         table(["Strategy", "Mean W1 (nm)", "95% CI (nm)", "Mean time (s)"], _ms_rows, [62, 34, 44, 32]),
         callout("The key finding",
-                f"The reactor-log prior ({agg['prior']['mean_w1_nm']:.3f} nm) already matches the "
-                f"fixed baseline ({agg['fixed']['mean_w1_nm']:.3f} nm), so imaging with the legacy "
-                f"CDF update adds nothing ({agg['active_cdf']['mean_w1_nm']:.3f} nm, slightly worse). "
-                f"But the <b>rec-2 posterior update is the best strategy</b> "
-                f"({agg['active_posterior']['mean_w1_nm']:.3f} nm): paired against the CDF update it "
-                f"improves W1 by <b>{abs(pd_['mean_delta_nm']):.3f} nm</b> "
-                f"(95% CI [{pd_['ci95_nm'][0]:.3f}, {pd_['ci95_nm'][1]:.3f}], excludes zero). "
-                f"So a good prior makes the <i>old</i> imaging policy pointless, while the new "
-                f"posterior update lets imaging genuinely help again.", bg=LIGHT),
+                f"The protocol run gives a clear ordering: prior "
+                f"{agg['prior']['mean_w1_nm']:.3f} nm, <b>Bayesian posterior "
+                f"{agg['active_posterior']['mean_w1_nm']:.3f} nm</b>, CDF blend "
+                f"{agg['active_cdf']['mean_w1_nm']:.3f} nm, fixed "
+                f"{agg['fixed']['mean_w1_nm']:.3f} nm.  The posterior update beats the CDF update "
+                f"by {_pc_delta:.3f} nm (95% CI "
+                f"[{_pc_lo:.3f}, {_pc_hi:.3f}], excludes zero).{_pp_txt} "
+                f"So with the literature protocol detector, imaging with the Bayesian update now "
+                f"helps significantly \u2014 modestly \u2014 while the CDF blend and fixed imaging "
+                f"are worse than the prior.", bg=LIGHT),
     ]
     if _has_fig("rec_06_multiseed.png"):
         story += fig("rec_06_multiseed.png",
-                     "Rec 6 \u2014 left: mean W1 with 95% bootstrap CIs per strategy; right: W1 vs "
-                     "instrument time (the posterior update improves with imaging; the CDF update "
-                     "degrades).", width_mm=160)
+                     "Rec 6 (protocol detector) \u2014 left: mean W1 with 95% bootstrap CIs per strategy; "
+                     "right: W1 vs instrument time. The posterior update improves with imaging; the CDF "
+                     "update and fixed baseline degrade.", width_mm=160)
+
+# ---------------------------------------------------------------- 0f protocol
+if ms and pa and pv:
+    _a = ms["aggregates"]
+    _pp = pa["posterior_minus_prior"]
+    _cp = pa["cdf_minus_prior"]
+    _pc = pa["posterior_minus_cdf"]
+    _fp = pa["fixed_minus_prior"]
+    story += [
+        P("0f &nbsp; Literature TEM diameter protocol and the step-4 rerun", "h1"),
+        P("The legacy detector picked the two strongest dark fringes in the tube profile. On a "
+          "multiwall tube those fringes are the inner walls, so the reported width was biased low "
+          "and the error grew with tube thickness. The new default detector implements the "
+          "published TEM practice instead: the two wall-band minima give the inner diameter; the "
+          "outer diameter is the distance between the outer wall edges at the steepest rise into "
+          "the bright Fresnel fringe (recorded as <i>Tube.diameter_nm</i>); the next dark minima "
+          "outside are recorded separately. Measurement frames use extended Scherzer defocus "
+          "(\u221277.5 nm at 80 kV, \u221283.7 nm at 60 kV, Cs = 1 mm). Each detection also carries "
+          "straightness (required), FFT wall-spacing and suspended-over-hole flags. Legacy "
+          "<i>measure()</i> and <i>--detector legacy</i> remain available."),
+        P("Step 3: detector-only validation on identical frames", "h2"),
+        P("Both detectors were run on the same 99 training frames (33 specimens \u00d7 3 frames at "
+          "Scherzer defocus, 80 kV) and matched to simulator truth. This isolates the detector from "
+          "the optics change."),
+        table(["Metric (matched detections)", "Legacy", "Protocol"],
+              [["Detections / matched", f"{pv['legacy']['detections']} / {pv['legacy']['matched']} "
+                                        f"({100*pv['legacy']['match_rate']:.0f}%)",
+               f"{pv['protocol']['detections']} / {pv['protocol']['matched']} "
+               f"({100*pv['protocol']['match_rate']:.0f}%)"],
+               ["Outer bias (nm)", f"{pv['legacy']['outer']['bias_nm']:+.2f}",
+                f"{pv['protocol']['outer']['bias_nm']:+.2f}"],
+               ["Outer MAE (nm)", f"{pv['legacy']['outer']['mae_nm']:.2f}",
+                f"<b>{pv['protocol']['outer']['mae_nm']:.2f}</b>"],
+               ["Inner bias (nm)", f"{pv['legacy']['inner']['bias_nm']:+.2f}",
+                f"{pv['protocol']['inner']['bias_nm']:+.2f}"],
+               ["Inner MAE (nm)", f"{pv['legacy']['inner']['mae_nm']:.2f}",
+                f"<b>{pv['protocol']['inner']['mae_nm']:.2f}</b>"],
+               ["Segment recall (644 truth segments)",
+                f"{100*pv['legacy']['segment_recall']:.1f}%",
+                f"{100*pv['protocol']['segment_recall']:.1f}%"]],
+              [58, 44, 44]),
+        P(f"The protocol cuts outer MAE from {pv['legacy']['outer']['mae_nm']:.2f} to "
+          f"{pv['protocol']['outer']['mae_nm']:.2f} nm and inner MAE from "
+          f"{pv['legacy']['inner']['mae_nm']:.2f} to {pv['protocol']['inner']['mae_nm']:.2f} nm, "
+          f"but matches slightly fewer tubes ({pv['protocol']['matched']} vs "
+          f"{pv['legacy']['matched']}) and is somewhat worse below 2 nm (outer MAE 0.43 vs 0.27 nm)."),
+        P("Step 4: 3-seed, 25-specimen end-to-end rerun", "h2"),
+        P(f"The full evaluation was rerun with the protocol detector at 80 kV using the same seeds "
+          f"{tuple(ms['seeds'])}, 25 specimens, 12 frames and 384 px as the legacy baseline."),
+        table(["Strategy", "Protocol W1 (nm)", "95% CI", "Legacy W1 (nm)", "Time (s)"],
+              [["Reactor-log prior", f"{_a['prior']['mean_w1_nm']:.3f}",
+                f"[{_a['prior']['ci95_nm'][0]:.3f}, {_a['prior']['ci95_nm'][1]:.3f}]",
+                "0.437", f"{_a['prior']['mean_time_s']:.1f}"],
+               ["Active, CDF blend update", f"{_a['active_cdf']['mean_w1_nm']:.3f}",
+                f"[{_a['active_cdf']['ci95_nm'][0]:.3f}, {_a['active_cdf']['ci95_nm'][1]:.3f}]",
+                "0.470", f"{_a['active_cdf']['mean_time_s']:.1f}"],
+               ["Active, Bayesian posterior update", f"<b>{_a['active_posterior']['mean_w1_nm']:.3f}</b>",
+                f"[{_a['active_posterior']['ci95_nm'][0]:.3f}, {_a['active_posterior']['ci95_nm'][1]:.3f}]",
+                "0.417", f"{_a['active_posterior']['mean_time_s']:.1f}"],
+               ["Fixed high-magnification fields", f"{_a['fixed']['mean_w1_nm']:.3f}",
+                f"[{_a['fixed']['ci95_nm'][0]:.3f}, {_a['fixed']['ci95_nm'][1]:.3f}]",
+                "0.437", f"{_a['fixed']['mean_time_s']:.1f}"]],
+              [52, 26, 34, 26, 16]),
+        callout("The step-4 answer",
+                f"The protocol changes the end-to-end conclusion for the Bayesian update only. "
+                f"Paired on the same specimens, posterior minus prior is "
+                f"<b>{_pp['mean_delta_nm']:+.3f} nm</b> "
+                f"(95% CI {_pp['ci95_nm'][0]:+.3f} to {_pp['ci95_nm'][1]:+.3f}; better on "
+                f"{_pp['better']} of 25 specimens, tied on {_pp['tied']}). Under the legacy "
+                f"detector this difference was \u22120.019 nm (CI \u22120.074 to +0.025, not "
+                f"significant). The CDF blend is still significantly worse than the prior "
+                f"({_cp['mean_delta_nm']:+.3f} nm, CI {_cp['ci95_nm'][0]:+.3f} to "
+                f"{_cp['ci95_nm'][1]:+.3f}); posterior beats CDF by "
+                f"{abs(_pc['mean_delta_nm']):.3f} nm; fixed imaging is much worse than the prior "
+                f"({_fp['mean_delta_nm']:+.3f} nm). Caveat: step 4 bundles the protocol detector "
+                f"with the Scherzer optics change against the stored legacy baseline; step 3 is the "
+                f"detector-only comparison. The result is also an internal held-out W1, not a new "
+                f"organiser encrypted-set score.", bg=LIGHT),
+    ]
 
 story += [
     P("The numbered sections that follow describe the <b>original</b> solution, unchanged.", "body"),

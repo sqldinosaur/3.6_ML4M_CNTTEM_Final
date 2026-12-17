@@ -3,7 +3,7 @@
 **Team:** Dinesh Krishna Kumar, Sritej K  
 **Challenge:** Estimate carbon nanotube diameter distributions from 12 camera frames per specimen  
 **Method:** Reactor-log prior + autonomous imaging agent  
-**Result:** Imaging doesn't help; honest stopping rule is t=0
+**Result (updated with the literature protocol detector):** the Bayesian imaging update now beats the prior significantly — mean W1 **0.383 nm** vs **0.437 nm** over 3 seeds × 25 specimens (paired difference −0.054 nm, 95% CI −0.111 to −0.012).
 
 ---
 
@@ -17,17 +17,55 @@ Can autonomous imaging beat a simple recipe from the log?
 
 ## The Answer
 
-**No.** The reactor log predicts diameters too well.
+**Yes, slightly — but only with the new protocol detector and the Bayesian update.**
 
-**3-seed evaluation (seeds 11, 19, 23) on 25 specimens:**
+**3-seed evaluation (seeds 11, 19, 23) on 25 evaluation specimens, 12-frame budget, 384 px, 80 kV:**
 
-| Strategy | Mean W1 | 95% CI | Beats Prior? |
-|----------|---:|---|---|
-| **Prior alone** | **0.437 nm** | — | Baseline |
-| Bayesian update | 0.417 nm | (−0.074, +0.025) | No (CI includes zero) |
-| Blended (CDF) update | 0.470 nm | (+0.005, +0.065) | No (worse) |
+| Strategy | Mean W1 (nm) | 95% CI | vs prior | Mean time (s) |
+|----------|---:|---|---|---:|
+| **Prior alone** | 0.437 | 0.284–0.600 | baseline | 0.0 |
+| **Active + Bayesian update (protocol)** | **0.383** | 0.250–0.525 | **−0.054 nm, CI −0.111 to −0.012** | 21.2 |
+| Active + CDF blend update (protocol) | 0.527 | 0.388–0.673 | +0.090 nm, CI +0.035 to +0.151 (worse) | 21.2 |
+| Fixed high-mag fields (protocol) | 0.748 | 0.639–0.879 | worse | 36.8 |
 
-**Why 3 seeds?** With only 2 tubes measured per run on average, randomness dominates. We ran 3 independent random orderings to show strategy choice doesn't matter—luck does.
+The Bayesian update wins on 15 of 25 specimens and improves all three seeds individually (0.370, 0.420, 0.359 vs 0.437). The CDF blend still makes the estimate worse, and fixed imaging is much worse.
+
+For comparison, under the **legacy detector** the same evaluation gave: prior 0.437, Bayesian 0.417 (paired −0.019 nm, CI −0.074 to +0.025, not significant), CDF 0.470, fixed 0.437. The protocol changed the Bayesian conclusion from "no demonstrated gain" to "a small but significant gain". Active imaging still measures only about 3.7 tubes per run, and 18 of 75 active runs (24%) find no tube at all.
+
+---
+
+## What Changed This Iteration
+
+### 1. Literature diameter protocol (default detector)
+
+Implemented in `solution/measure.py` (`measure_protocol`) and `solution/agent.py`:
+
+- **Inner diameter** = centre-to-centre spacing of the two dark wall minima.
+- **Outer diameter** = distance between the outer wall edges at the steepest rise into the bright Fresnel fringe (recorded as `Tube.diameter_nm`). The next dark minima outside are recorded separately as `outer_minima_diameter_nm`.
+- **Checks:** straight-segment check (required by default), FFT/autocorrelation cross-check of the wall spacing, and a frame-level suspended-over-hole background check (flags stored on each detection).
+- **Optics:** measurement frames use extended Scherzer defocus (Cs = 1 mm): −77.5 nm at 80 kV, −83.7 nm at 60 kV. Optional `--voltage-kv 60`; legacy recipes are still available with `--detector legacy`.
+- Legacy `measure()` behaviour and tests are preserved; 43 tests pass.
+
+### 2. Detector-only validation (step 3)
+
+Both detectors were run on the **same** 99 training frames (33 specimens × 3 frames, Scherzer defocus, 80 kV) and matched to simulator ground truth:
+
+| | Legacy | Protocol |
+|---|---:|---:|
+| Detections / matched | 168 / 158 (94%) | 158 / 144 (91%) |
+| Outer bias | −1.44 nm | **+0.13 nm** |
+| Outer MAE | 1.47 nm | **0.19 nm** |
+| Inner bias | +0.50 nm | **+0.15 nm** |
+| Inner MAE | 0.59 nm | **0.22 nm** |
+| Segment recall | 0.241 (158/644) | 0.219 (144/644) |
+
+The old detector locked onto the strongest dark fringes — the inner walls of multiwall tubes — so it under-read outer diameters by more the thicker the tube. The protocol fixes that, at the cost of matching slightly fewer tubes and being somewhat worse for tubes below 2 nm (0.43 vs 0.27 nm outer MAE).
+
+### 3. Step-4 end-to-end rerun
+
+The full 3-seed, 25-specimen evaluation was rerun with `--detector protocol --voltage-kv 80` using the same policies, seeds, frames and pixels as the legacy baseline. Results are in `output/results_data/multiseed_eval.json`; the legacy baseline is preserved in `multiseed_eval_legacy.json`.
+
+**Caveat:** step 4 compares the bundled protocol change (new detector + Scherzer defocus) against the legacy baseline (old detector + legacy defocus). Step 3, not step 4, isolates the detector alone on identical frames. The end-to-end numbers are also an internal held-out W1 against simulator reference quantiles, not a new organiser encrypted-set score.
 
 ---
 
@@ -44,20 +82,18 @@ Result: **W1 = 0.437 nm**, against 1.70 nm for the earlier kernel-regression pri
 
 ### 2. Survey (8–9 frames)
 
-Low-magnification frames at 5×5 grid positions (1.45 μm spacing). Detect long, dark, line-like features with a ridge filter at 23 orientations.
+Low-magnification frames at a 5×5 grid (1.45 μm spacing). Detect long, dark, line-like features with a ridge filter at 23 orientations.
 
-Reality: Only ~1 in 3 surveys nominated a target. 213 surveys → 69 targets.
+Reality: only about 1 in 3 surveys nominated a target in the legacy run; the protocol run averages 3.7 detected tubes per active run with 24% of runs finding none.
 
 ### 3. Target & Measure (3–4 frames)
 
-Shift beam to best target; take high-mag frame. Detector finds wall pairs and measures their spacing.
+Shift the beam to the best target; take a high-mag frame. The protocol detector finds wall bands, reads inner and outer diameters, and applies straight/FFT/suspended checks.
 
 Decision: Which magnification?
 - **Thin (170k×):** If 30% of estimate is <1.6 nm
 - **Wide (85k×):** If previous frame failed or median >6 nm  
 - **Balanced (120k×):** Default
-
-Reality: Only 30 of 86 measurement frames found a tube.
 
 ### 4. Update
 
@@ -65,7 +101,7 @@ Two fusion strategies:
 - **Bayesian:** Re-estimates the prior's spread and second-population weight from the measured diameters
 - **Blend (CDF update):** Mixes the measured diameters into the prior's distribution, with a weight chosen on the training specimens
 
-With about 2 measured tubes per specimen, neither has much evidence to work with.
+With about 2–4 measured tubes per specimen, the posterior update is the only one that helps; the CDF blend still pulls the distribution away from the good reactor-log prior.
 
 ### 5. Stop or Loop
 
@@ -73,70 +109,64 @@ Repeat until budget exhausted or convergence detected.
 
 ---
 
-## Why Imaging Fails
+## Why Imaging Still Has Limited Headroom
 
-**Three bottlenecks (ranked by severity):**
+**Three bottlenecks:**
 
-### #1: Survey Overhead (71% of budget)
-- 8.5 of 12 frames go to finding targets
-- Only 1 in 3 surveys nominates a target
-- Result: Too little time for actual measurement
+### #1: Survey Overhead (~70% of budget)
+- Most of the 12-frame budget goes to finding targets.
+- The fixed grid is slower (36.8 s vs 21.2 s mean instrument time) and did much worse.
 
-**What would fix it:** Better line detection, or accept all detections and filter with ML.
+**What would fix it:** better line detection, or accepting more candidate fields.
 
 ### #2: Low Detector Recall
-- Only 12.2% of tubes in view are found (78 of 641, training frames)
-- By true diameter: <2 nm 10%, 2–4 nm 8%, 4–6 nm 6%, >6 nm 21%
-- Most targeted frames (56 of 86) yield no detection
+- Step-3 protocol segment recall is 21.9% of truth segments in frame (legacy 24.1%).
+- Most targeted frames still yield no detection; 24% of active runs find no tube.
 
-**What would fix it:** A stricter wall-and-fringe profile test, or a learned detector (see the SEM-user guide).
+**What would fix it:** a learned detector trained on simulator ground truth, or relaxing the suspended/FFT gates.
 
-### #3: Detector Systematic Bias
-- Median width bias: −0.20 nm (<2 nm) to −1.38 nm (>6 nm)
-- Tubes over 6 nm are found about 3× as often as 4–6 nm tubes, so the measured sample leans wide
-- Confidence reflects how clearly the walls were seen, not whether the width is right
+### #3: Remaining Width and Selection Bias
+- The protocol reduces outer MAE from 1.47 to 0.19 nm on matched detections, but it is slightly worse below 2 nm (0.43 vs 0.27 nm) and finds slightly fewer tubes.
+- Measurements remain biased toward whatever is visible and well-aligned in the targeted field.
 
-**What would fix it:** Weight each tube by 1 / (recall at its size), like an EDS ZAF correction (already coded in `solution/physics.py`).
+**What would fix it:** weight each tube by 1 / (recall at its size), and evaluate on more seeds/specimens.
 
 ---
 
 ## Numbers
 
-**What actually happened (seed 19, 25 runs):**
+**3-seed, 25-specimen protocol run (75 active runs):**
 
 | Measurement | Value | Why It Matters |
 |---|---|---|
-| Survey frames | 213 (71%) | Hunt-bound |
-| Measurement frames | 86 (29%) | Few actual measurements |
-| Survey hits (tube in view) | 69 / 213 (32%) | Wasteful |
-| Measurement hits (detected) | 30 / 86 (35%) | Most frames empty |
-| Confident detections | 37 / 76 (48%) | Low quality |
-| Runs with zero detections | 9 / 25 (36%) | 1 in 3 learns nothing |
-| Average detections/run | 2 (range 0–13) | Rare events dominate |
+| Mean detected tubes per active run | 3.73 | Still a small sample per specimen |
+| Runs with zero detections | 18 / 75 (24%) | A quarter of runs keep the prior unchanged |
+| Fixed-grid mean detected tubes | 2.51 | Fixed fields find even fewer |
+| Mean instrument time, active | 21.2 s | About 21 s of simulated scope time per run |
+| Mean instrument time, fixed | 36.8 s | 43% more than active |
+| Protocol outer MAE | 0.19 nm | vs 1.47 nm legacy |
+| Protocol inner MAE | 0.22 nm | vs 0.59 nm legacy |
+| Protocol segment recall | 21.9% | vs 24.1% legacy (644 truth segments) |
 
-**Detector (checked against simulator ground truth on the 33 training specimens):**
-
-| Metric | Value |
-|--------|-------|
-| Recall | 12.2% (78 of 641) |
-| Width bias (wide tubes) | −1.38 nm |
-| Confidence vs. length correlation | r=0.66 |
+**Detector checks on matched protocol detections:** straight 100%, FFT 90.3%, suspended 70.8%, all three 64.6%, mean confidence 0.94.
 
 ---
 
 ## What We Tried
 
-1. **Bayesian posterior update** – Conjugate update on log-normal mixture
-   - Result: 0.417 nm (−0.020 nm vs prior, not significant)
-   - CI: (−0.074, +0.025) – includes zero
+1. **Bayesian posterior update (protocol detector)** – holds the main peak fixed by the reactor log and updates only spread and second-population weight
+   - Result: **0.383 nm vs 0.437 nm prior**, paired −0.054 nm, CI −0.111 to −0.012 (significant); better on 15/25, worse on 8, tied on 2
+   - Legacy detector version: 0.417 nm, paired −0.019 nm, CI −0.074 to +0.025 (not significant)
 
-2. **Blended (CDF) update** – Mixes measured diameters into the prior
-   - Result: 0.470 nm, significantly worse than the prior
-   - CI of the difference: (+0.005, +0.065)
+2. **Blended (CDF) update (protocol detector)** – mixes measured diameters into the prior
+   - Result: 0.527 nm, significantly worse than the prior (difference +0.090 nm, CI +0.035 to +0.151)
 
-3. **Inverse-visibility weighting** – Correct for the detector finding wide tubes more often
-   - Tested offline only, with the earlier prior: 1.500 → 1.444 nm, CI includes zero
-   - Not yet tested with the new prior; the most promising next step
+3. **Literature protocol detector** – outer wall edge + inner wall minima + Scherzer defocus + checks
+   - Result: outer MAE 1.47 → 0.19 nm, inner MAE 0.59 → 0.22 nm, slightly lower recall
+
+4. **Inverse-visibility weighting** – correct for the detector finding wide tubes more often
+   - Tested offline only with the earlier prior and legacy detector: 1.500 → 1.444 nm, CI includes zero
+   - Not yet tested with the new protocol detector and prior; the most promising next step
 
 ---
 
@@ -149,36 +179,43 @@ Random seed controls:
 - Which tubes happen to be sampled
 - Stochastic detection success
 
-One lucky run with 10 tubes could fool you. Bootstrap across 3 seeds shows:
+One lucky run with 10 tubes could fool you. Bootstrap across 3 seeds shows (protocol detector):
 - Seeds used: 11, 19 and 23
-- Bayesian minus prior: −0.020 nm, CI (−0.074, +0.025), so no demonstrated effect
-- Bayesian minus blended update: −0.053 nm, CI (−0.087, −0.022), so Bayesian is the better of the two update methods
+- Bayesian minus prior: −0.054 nm, CI (−0.111, −0.012), significant at the 5% level
+- Bayesian minus blended update: −0.144 nm, CI (−0.218, −0.077), Bayesian clearly better than blend
+- Per-seed Bayesian means: 0.370, 0.420, 0.359 nm vs 0.437 nm prior
 
-**Data:** [`output/results_data/multiseed_eval.json`](output/results_data/multiseed_eval.json)
+**Data:** [`output/results_data/multiseed_eval.json`](output/results_data/multiseed_eval.json) (protocol), [`multiseed_paired_analysis.json`](output/results_data/multiseed_paired_analysis.json) (specimen-level paired intervals), [`multiseed_eval_legacy.json`](output/results_data/multiseed_eval_legacy.json) (legacy baseline), and [`output/results_data/protocol_validation.json`](output/results_data/protocol_validation.json) (detector-only validation).
 
 ---
 
 ## Reproducibility
 
-**Unit tests (2 min, no simulator needed):**
+**Unit tests (no simulator needed):**
 ```bash
-python3 -m pytest tests/ -q
-# Output: 32 passed
+~/temenv/bin/python -m pytest tests/ -q
+# Output: 43 passed
 ```
 
-**Full 3-seed evaluation (requires temtwin, ~30 min):**
+**Full 3-seed evaluation (requires temtwin, ~2.5 h for the protocol detector):**
 ```bash
-# Build simulator (see SETUP.md)
 ~/temenv/bin/python archive_code/multiseed_eval.py \
-  --data ~/repositories/cab-ucf/tem_cnt_data
+  --cnt-data ~/repositories/cab-ucf/tem_cnt_data \
+  --seeds 11 19 23 --frames 12 --pixels 384 \
+  --detector protocol --voltage-kv 80
 ```
 
-**Single run (10 min):**
+**Detector-only validation (step 3, both detectors on identical frames):**
+```bash
+~/temenv/bin/python solution/validate_protocol.py --frames 3
+```
+
+**Single run:**
 ```bash
 ~/temenv/bin/python solution/agent.py \
   --data ~/repositories/cab-ucf/tem_cnt_data \
   --split eval --policies active prior \
-  --prior mixture --frames 12 --seed 19
+  --prior mixture --detector protocol --frames 12 --seed 19
 ```
 
 ---
@@ -186,51 +223,38 @@ python3 -m pytest tests/ -q
 ## Files
 
 **Code:**
-- `solution/prior.py` – Mixture model
-- `solution/measure.py` – Wall-pair detector
-- `archive_code/detector_calibration.py` – Calibration
+- `solution/prior.py` – Mixture model and posterior update
+- `solution/measure.py` – Literature protocol detector + legacy detector
+- `solution/agent.py` – Scherzer optics, `--detector`, `--voltage-kv`
+- `solution/validate_protocol.py` – Step-3 detector validation
 - `archive_code/multiseed_eval.py` – 3-seed evaluation
-- `tests/` – 32 unit tests
+- `tests/` – 43 unit tests
 
 **Results:**
-- `output/results_data/multiseed_eval.json` – 3×25×4 evaluation
-- `output/results_data/detector_calibration.json` – Recall, bias, confidence
-- `output/visualisations/` – 17 figures
+- `output/results_data/multiseed_eval.json` – protocol 3×25×4 evaluation
+- `output/results_data/multiseed_eval_legacy.json` – legacy 3×25×4 evaluation
+- `output/results_data/protocol_validation.json` – step-3 detector accuracy
+- `output/results_data/detector_calibration.json` – legacy recall, bias, confidence
 
 **Documentation:**
 - [`README.md`](README.md) – Quick start
-- [`HACKATHON_2Page_Summary.pdf`](output/HACKATHON_2Page_Summary.pdf) – 2-page visual
-- [`output/CNT_3_6_Full_Report.pdf`](output/CNT_3_6_Full_Report.pdf) – 44-page report
+- [`solution/README.md`](solution/README.md) – Agent, protocol and validation details
+- [`output/HACKATHON_2Page_Summary.pdf`](output/HACKATHON_2Page_Summary.pdf) – 2-page visual
+- [`output/CNT_3_6_Full_Report.pdf`](output/CNT_3_6_Full_Report.pdf) – full report
 - [`SETUP.md`](SETUP.md) – How to build simulator
 
 ---
 
 ## Key Takeaway
 
-This submission proves that **at this budget and with this problem, imaging doesn't help**. The honest stopping rule is **t = 0**: report the prior.
+With the legacy detector, imaging did not beat the reactor-log prior; the honest stopping rule was to report the prior.
 
-This isn't a failure. It's the right answer, backed by:
-- **Multi-seed evaluation** (3 random seeds, 25 specimens, 4 strategies)
-- **Detector calibration** (12.2% recall, real measurements)
-- **Budget accounting** (every frame traced; 71% survey overhead identified)
-- **Transparent reporting** (CI includes zero; we don't claim victory)
-
----
-
-## What Would Change This
-
-Untested ideas, roughly in order of cost:
-
-1. **Correct for detector size bias** – weight each tube by 1 / (recall at its size); already coded, runs offline
-2. **Use low-confidence detections at reduced weight** – more evidence, but must be checked on training first
-3. **Spend frames better** – stop after repeated empty surveys; image all three nominated targets instead of two
-4. **Stricter wall-and-fringe profile test** – reject film edges and bundles, catch fainter tubes
-5. **Learned detector** – trained on simulator frames labelled with the true tubes
+With the literature protocol detector (outer wall edge, inner wall minima, Scherzer defocus, straight/FFT/suspended checks), the **Bayesian update now beats the prior with a small but statistically significant margin** — 0.383 vs 0.437 nm, 95% CI of the difference −0.111 to −0.012 nm — while the CDF blend and fixed imaging still lose. The gain is real but modest: about 88% of the prior's error remains on average, and a quarter of runs still find no tube. The sensor improvement moved the needle; more specimens, better recall and calibration weighting are the next steps.
 
 ---
 
 **Hackathon:** Microscopy Hackathon 3 | **Challenge:** 3.6  
 **Team:** Dinesh Krishna Kumar, Sritej K  
-**Repository:** `github.com/sqldinosaur/3.6_ML4M_TEM_CNT`  
+**Repository:** `github.com/sqldinosaur/CNT_TEM_1`  
 **Dates:** December 15–17, 2026  
-**Evaluation:** 3 seeds, 25 specimens, real simulator, 32 tests
+**Evaluation:** 3 seeds, 25 specimens, real simulator, 43 tests
