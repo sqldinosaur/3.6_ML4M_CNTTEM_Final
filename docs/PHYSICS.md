@@ -1,11 +1,10 @@
 # Physics layer: CTF-aware widths and inverse-visibility weighting
 
-This note documents the physics upgrades in `solution/physics.py` and how
-they hook into the detector (`solution/measure.py`), the CDF update
+> **Status.** This note documents the opt-in physics layer in `solution/physics.py` and the earlier defocus/Fresnel and inverse-visibility experiments. The current default detector is the literature protocol (`--detector protocol`, `solution/measure.py: measure_protocol`) at extended Scherzer defocus (−77.5 nm at 80 kV, Cs = 1 mm); see [`../solution/README.md`](../solution/README.md), the [40-page full report](../output/CNT_3_6_Full_Report.pdf) (Sections 16–17) and the [artifact study](../output/TEM_Twin_Artifacts_Report.pdf) for measured defocus series. The physics layer remains **off by default**: `solution/results/calibration.json` applies only the legacy empirical ramp, while `solution/results/calibration_physics.json` enables CTF + visibility weighting. The legacy detector recipes (−28/−42/−65 nm) are still available with `--detector legacy`.
+
+This note documents how the physics upgrades in `solution/physics.py` hook
+into the detector (`solution/measure.py`), the CDF update
 (`solution/prior.py`), and the experiment loop (`solution/agent.py`).
-All new behaviour is **off by default**; the legacy empirical calibration
-reproduces the archived benchmark exactly until the physics calibration
-file is selected.
 
 ## 1. Two layers of physics
 
@@ -35,8 +34,9 @@ The forward model uses the organiser simulator's own conventions
 | Electron wavelength λ(80 kV) | 0.004176 nm (relativistic formula) |
 | Spherical aberration Cs | 1.0 mm (lab6 scope default) |
 | Defocus sign | Krivanek: **negative = underfocus** (`obj.focus`) |
-| Extended Scherzer defocus | −1.2·√(Cs·λ) ≈ **−77.5 nm** at 80 kV, Cs = 1 mm |
-| Agent measurement defocus | BALANCED −42 nm, THIN −28 nm, WIDE −65 nm (SURVEY −4000 nm is not used for diameter measurement) |
+| Extended Scherzer defocus | −1.2·√(Cs·λ) ≈ **−77.5 nm** at 80 kV, Cs = 1 mm (−83.7 nm at 60 kV) |
+| Current default detector | Literature protocol (`measure_protocol`) at extended Scherzer defocus |
+| Legacy measurement defocus | BALANCED −42 nm, THIN −28 nm, WIDE −65 nm (`--detector legacy`; SURVEY −4000 nm is not used for diameter measurement) |
 
 Aberration phase for spatial frequency q (cycles/nm):
 
@@ -130,13 +130,22 @@ derivations.
 
 ## 6. How to enable
 
-```bash
-# legacy (archived benchmark behaviour)
-./solution/run.sh --calibration solution/results/calibration.json ...
+From the repository root, pair these calibrations with the legacy detector
+(`--detector legacy`):
 
-# experimental physics calibration (relative CTF + visibility weighting)
-./solution/run.sh --calibration solution/results/calibration_physics.json ...
+```bash
+# legacy detector + legacy empirical calibration (archived organizer benchmark behaviour)
+./solution/run.sh --detector legacy --update cdf \
+  --calibration solution/results/calibration.json ...
+
+# legacy detector + experimental physics calibration (relative CTF + visibility weighting)
+./solution/run.sh --detector legacy --update cdf \
+  --calibration solution/results/calibration_physics.json ...
 ```
+
+The current protocol headline run uses `--detector protocol` without either
+legacy calibration file; see [`../SETUP.md`](../SETUP.md) and
+[`../solution/README.md`](../solution/README.md).
 
 `calibration_physics.json` keeps the fitted `offset_nm = 1.613` because
 relative mode does not absorb the constant geometric bias. To test
@@ -144,11 +153,13 @@ absolute mode, set `physics.ctf.mode = "absolute"` **and** refit
 `offset_nm` (expect ≈0 if the forward model is right) by LOSO-CV on the
 training audit before scoring any public specimen.
 
-## 6b. Offline benchmark result (same archived detections)
+## 6b. Offline benchmark result (same archived legacy active detections)
 
-`archive_code/benchmark_physics.py` re-scores the archived active detections
-against analytic ground truth from the public specimen files (legacy
-reconstruction matches `active.npz` to ~1e-15 nm):
+`archive_code/benchmark_physics.py` re-scores the archived **legacy-detector**
+active detections from the 25-specimen public organizer benchmark (see
+[`../solution/README.md`](../solution/README.md); these numbers predate the
+protocol update) against analytic ground truth from the public specimen files
+(legacy reconstruction matches `active.npz` to ~1e-15 nm):
 
 | Variant | Mean W1 (nm) | Median |
 |---|---:|---:|
@@ -167,6 +178,9 @@ training audit by LOSO-CV (below) rather than tuning on these public specimens.
 Full per-specimen table: `output/results_data/physics_benchmark_per_specimen.csv`.
 
 ## 7. Validation checklist before trusting it
+
+This was the checklist for the optional physics experiment, not for the
+adopted literature protocol (which is validated in `solution/README.md`):
 
 1. Refit visibility + width parameters on training specimens only (LOSO-CV).
 2. Confirm `training_updated_loo_nm` improves on 0.855 nm without any
@@ -187,5 +201,7 @@ CDF update shifting weight to thin tubes, and detector integration
 (`measure()` with optics + inverter, plus unchanged legacy calls).
 
 ```bash
-python3 -m pytest tests/test_physics.py -q
+~/temenv/bin/python -m pytest tests/test_physics.py -q
 ```
+
+From the repository root; substitute your own Python interpreter if needed.

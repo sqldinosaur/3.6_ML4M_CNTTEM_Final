@@ -5,6 +5,8 @@
 **Method:** Reactor-log prior + autonomous imaging agent  
 **Result (updated with the literature protocol detector):** the Bayesian imaging update now beats the prior significantly — mean W1 **0.383 nm** vs **0.437 nm** over 3 seeds × 25 specimens (paired difference −0.054 nm, 95% CI −0.111 to −0.012).
 
+**Read next (judges):** [2-page summary](output/HACKATHON_2Page_Summary.pdf) · [40-page full report](output/CNT_3_6_Full_Report.pdf) · [6-page protocol report](output/TEM_Diameter_Protocol_Report.pdf) · [6-page artifact study](output/TEM_Twin_Artifacts_Report.pdf) · [README](README.md) · [SETUP](SETUP.md)
+
 ---
 
 ## The Problem
@@ -57,7 +59,7 @@ Both detectors were run on the **same** 99 training frames (33 specimens × 3 fr
 | Outer MAE | 1.47 nm | **0.19 nm** |
 | Inner bias | +0.50 nm | **+0.15 nm** |
 | Inner MAE | 0.59 nm | **0.22 nm** |
-| Segment recall | 0.241 (158/644) | 0.219 (144/644) |
+| Segment recall | 0.241 (155/644) | 0.219 (141/644) |
 
 The old detector locked onto the strongest dark fringes — the inner walls of multiwall tubes — so it under-read outer diameters by more the thicker the tube. The protocol fixes that, at the cost of matching slightly fewer tubes and being somewhat worse for tubes below 2 nm (0.43 vs 0.27 nm outer MAE).
 
@@ -75,10 +77,10 @@ The full 3-seed, 25-specimen evaluation was rerun with `--detector protocol --vo
 
 Parametric mixture model from reactor log:
 - Main population: diameter = 0.85 × catalyst_nm (confirmed across all 58 specimens with 0.5% consistency)
-- Double-wall peak: 1.35× main when diameter < 2.5 nm
-- Shared spread σ = 0.22
+- Double-wall peak: fitted at 1.525× main when the main median is below 2.5 nm (literature starting value 1.35×), weight 0.6 × feed
+- Shared spread σ ≈ 0.22 (fitted; starting value 0.24)
 
-Result: **W1 = 0.437 nm**, against 1.70 nm for the earlier kernel-regression prior
+Result on the 3-seed held-out run: **W1 = 0.437 nm** (mixture constants fitted on the 33 training specimens only; training W1 0.519 nm). On the archived 25-specimen public benchmark, the earlier kernel-regression prior scored 1.700 nm.
 
 ### 2. Survey (8–9 frames)
 
@@ -101,7 +103,7 @@ Two fusion strategies:
 - **Bayesian:** Re-estimates the prior's spread and second-population weight from the measured diameters
 - **Blend (CDF update):** Mixes the measured diameters into the prior's distribution, with a weight chosen on the training specimens
 
-With about 2–4 measured tubes per specimen, the posterior update is the only one that helps; the CDF blend still pulls the distribution away from the good reactor-log prior.
+With about 2–4 measured tubes per specimen, the posterior update is the only one that helps; the CDF blend still pulls the distribution away from the good reactor-log prior. In the CLI, `--update posterior` selects the Bayesian update; the default is `--update cdf`.
 
 ### 5. Stop or Loop
 
@@ -210,13 +212,16 @@ One lucky run with 10 tubes could fool you. Bootstrap across 3 seeds shows (prot
 ~/temenv/bin/python solution/validate_protocol.py --frames 3
 ```
 
-**Single run:**
+**Single quick run (headline Bayesian update):**
 ```bash
 ~/temenv/bin/python solution/agent.py \
   --data ~/repositories/cab-ucf/tem_cnt_data \
-  --split eval --policies active prior \
-  --prior mixture --detector protocol --frames 12 --seed 19
+  --split eval --samples S4 S8 S15 --policies active prior \
+  --prior mixture --update posterior \
+  --detector protocol --voltage-kv 80 --frames 12 --pixels 384 --seed 19 \
+  --out results/check
 ```
+`--update posterior` is required for the Bayesian result; the default is `--update cdf`.
 
 ---
 
@@ -237,12 +242,16 @@ One lucky run with 10 tubes could fool you. Bootstrap across 3 seeds shows (prot
 - `output/results_data/detector_calibration.json` – legacy recall, bias, confidence
 
 **Documentation:**
-- [`README.md`](README.md) – Quick start
+- [`README.md`](README.md) – Judge guide, headline results and repository map
 - [`solution/README.md`](solution/README.md) – Agent, protocol and validation details
 - [`output/HACKATHON_2Page_Summary.pdf`](output/HACKATHON_2Page_Summary.pdf) – submission-ready 2-page summary
-- [`output/CNT_3_6_Full_Report.pdf`](output/CNT_3_6_Full_Report.pdf) – full report (40 pages)
-- [`output/TEM_Twin_Artifacts_Report.pdf`](output/TEM_Twin_Artifacts_Report.pdf) – imaging-artifact study (defocus, beam damage, support film, tilt)
-- [`SETUP.md`](SETUP.md) – How to build simulator
+- [`output/CNT_3_6_Full_Report.pdf`](output/CNT_3_6_Full_Report.pdf) – full report (40 pages), including both detector approaches (Section 16) and imaging artifacts (Section 17)
+- [`output/TEM_Diameter_Protocol_Report.pdf`](output/TEM_Diameter_Protocol_Report.pdf) – protocol and validation report (6 pages)
+- [`output/TEM_Twin_Artifacts_Report.pdf`](output/TEM_Twin_Artifacts_Report.pdf) – imaging-artifact study (6 pages: defocus, beam damage, support film, tilt)
+- [`output/CNT_3_6_Explanation_and_Improvements.pdf`](output/CNT_3_6_Explanation_and_Improvements.pdf) – technical guide on the earlier baseline
+- [`docs/PHYSICS.md`](docs/PHYSICS.md), [`docs/FRINGE_AND_WEIGHTING.md`](docs/FRINGE_AND_WEIGHTING.md) – physics and weighting notes
+- [`archive_code/README.md`](archive_code/README.md) – report builders and reproducibility scripts
+- [`SETUP.md`](SETUP.md) – How to build simulator and reproduce results
 
 ---
 
@@ -256,6 +265,6 @@ With the literature protocol detector (outer wall edge, inner wall minima, Scher
 
 **Hackathon:** Microscopy Hackathon 3 | **Challenge:** 3.6  
 **Team:** Dinesh Krishnakumar, Sritej Kumbar — TU Darmstadt  
-**Repository:** `github.com/sqldinosaur/3.6_ML4M_CNTTEM_Final`  
+**Repository:** [github.com/sqldinosaur/3.6_ML4M_CNTTEM_Final](https://github.com/sqldinosaur/3.6_ML4M_CNTTEM_Final)  
 **Dates:** December 15–17, 2026  
 **Evaluation:** 3 seeds, 25 specimens, real simulator, 43 tests

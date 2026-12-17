@@ -1,4 +1,6 @@
-# Task 3.6 · Autonomous CNT characterization
+# Task 3.6 · Autonomous CNT characterization (archived original)
+
+> **Archived copy — not the current solution.** This is the original submission README, kept unmodified for audit. Its `results/...` links point to files that live in [`../../solution/results/`](../../solution/results/). For the current agent, the literature diameter protocol and the latest results see [`../../solution/README.md`](../../solution/README.md) and the [root README](../../README.md).
 
 The agent drives the organizer’s `temtwin` simulator and produces diameter distributions in the organizer’s NPZ format. It conducts a wide survey, nominates elongated features from camera pixels, centers promising locations using image shift, and selects magnification, defocus and exposure for the next measurement. It blanks the beam during stage motion and uses 80 kV in the simulator.
 

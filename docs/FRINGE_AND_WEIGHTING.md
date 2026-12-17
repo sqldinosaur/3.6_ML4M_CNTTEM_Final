@@ -1,5 +1,7 @@
 # Defocus fringe shift and CDF weighting — the maths
 
+> **Status.** This note records the maths behind the opt-in physics layer (`solution/physics.py`, `solution/prior.py`) and the earlier legacy detector recipes (−28/−42/−65 nm). The current default detector is the literature protocol at extended Scherzer defocus (−77.5 nm at 80 kV; see [`../solution/README.md`](../solution/README.md), [`../README.md`](../README.md), the [full report](../output/CNT_3_6_Full_Report.pdf) Sections 16–17 and the [measured artifact study](../output/TEM_Twin_Artifacts_Report.pdf)). Inverse-visibility/Hájek weighting remains experimental and off by default.
+
 This note answers the two design questions behind the physics upgrade:
 
 1. How does defocus move the apparent CNT wall fringes, mathematically?
@@ -36,9 +38,12 @@ underfocus, as in `tem_sim/crates/optics`):
 
 λ(80 kV) = 0.004176 nm, Cs = 1.0 mm (lab6 scope), and the extended
 Scherzer defocus is Δf_Sch = −1.2√(Csλ) ≈ −77.5 nm: the defocus where
-sin χ keeps one sign over the widest low-q band. The agent's measurement
-recipes (−28, −42, −65 nm) all sit on the underfocus side of Scherzer but
-at different distances from it, so their fringe patterns differ.
+sin χ keeps one sign over the widest low-q band. The current default
+protocol detector measures at extended Scherzer defocus itself (−77.5 nm at
+80 kV); the legacy detector's recipes (−28, −42, −65 nm) all sit on the
+underfocus side of Scherzer but at different distances from it, so their
+fringe patterns differ. Measured defocus series are in the
+[artifact study](../output/TEM_Twin_Artifacts_Report.pdf).
 
 Two length scales follow immediately:
 
@@ -126,9 +131,10 @@ uniformly: tube i is detected with inclusion probability
 
 Counting detections equally estimates the *detected* distribution
 F_det(t) ∝ ∫ₜ π(d)·dF(d), which over-weights thick, long, well-lit tubes.
-With the current detector only 37/76 active detections passed the
-confidence floor and 13/25 specimens had none — F_det is exactly the
-wrong target there.
+In the archived legacy organizer benchmark only 37/76 active detections
+passed the confidence floor and 13/25 specimens had none — F_det is exactly
+the wrong target there. (The current protocol 3-seed results are in the
+[README](../README.md) and [`../solution/README.md`](../solution/README.md).)
 
 ### 2.2 Horvitz–Thompson / Hájek estimator (implemented)
 
@@ -187,8 +193,10 @@ To turn π̂ into a measurement:
 
 ## 3. How to run the comparison
 
+These flags belong to the legacy-detector physics experiment (`--detector legacy` on `solution/agent.py` or `./solution/run.sh`); the current default protocol detector does not use these calibration files.
+
 ```bash
-python3 -m pytest tests/test_physics.py -q   # fringe-shift + weighting tests
+~/temenv/bin/python -m pytest tests/test_physics.py -q   # fringe-shift + weighting tests
 
 # legacy reported distribution (archived behaviour)
 --calibration solution/results/calibration.json
@@ -198,6 +206,6 @@ python3 -m pytest tests/test_physics.py -q   # fringe-shift + weighting tests
 
 Compare per-specimen ΔW1 (paired bootstrap over specimens), final W1,
 area under the W1-over-time curve, and the new ESS diagnostics — not the
-mean alone. The specimens to watch are the 13 currently untouched (do
-they gain detections without false positives?) and S4/S23 (which the
-legacy update made worse).
+mean alone. In the archived benchmark the specimens to watch are the 13
+with no confidence-filtered update (do they gain detections without false
+positives?) and S4/S23 (which the legacy update made worse).
