@@ -53,6 +53,84 @@ Set `TEM_PYTHON` to an interpreter with NumPy and SciPy if needed. The report al
 - The training audit matched image detections to simulator tubes. It fitted a wide-tube outer-diameter correction and selected the confidence threshold and image weight by leave-one-specimen-out evaluation. The calibrated estimate retains prior mass for poorly visible tubes. Calibration is used in the reported distribution. The acquisition decisions use the raw image measurements.
 - The fixed control samples predetermined fields with the same high-resolution detector and calibration. The reactor-log control acquires no frames. Comparisons use the same specimens and a maximum of 12 camera frames per imaging policy. Acquisition time includes stage motion and camera exposure from an already loaded specimen.
 
+## Literature measurement protocol (`--detector protocol`)
+
+The default detector follows the published TEM practice for measuring nanotube
+diameters, instead of the legacy "strongest paired fringes" rule.
+
+- **Two diameters per tube.** The two strongest dark minima across the tube are
+  the wall bands; their centre-to-centre spacing is the **inner** diameter.
+  The **outer** diameter is read at the outer edge of each wall band, where the
+  contrast rises steepest into the bright Fresnel fringe outside the wall. The
+  next dark minima further out ("outermost minima") are recorded separately as
+  `outer_minima_diameter_nm`. `Tube.diameter_nm` reports the outer diameter.
+- **Scherzer setting.** Measurement optics use the extended Scherzer defocus
+  `-1.2 sqrt(Cs lambda)`: −77.5 nm at 80 kV and −83.7 nm at 60 kV with Cs = 1 mm.
+  `--voltage-kv 60` switches the whole run (including `ht` in `acquire`) to 60 kV
+  and recomputes the defocus; `--detector legacy` restores the old fixed
+  −28/−42/−65 nm recipes for comparison.
+- **Straight-segment check.** The matched segment is split into three
+  longitudinal blocks and re-measured with the full-segment wall positions as
+  hints. A tube is accepted only if both diameters and the wall centre repeat
+  in all three blocks, so bent, broken or overlapping tubes are rejected.
+- **Suspended check.** Detected tube strips are geometrically masked out and the
+  remaining background is scored for amorphous-film speckle in the 0.5–1.4 /nm
+  band, normalised against clean vacuum frames. Tubes over a hole score near
+  zero; tubes lying on support film score higher and are flagged
+  `suspended=False`.
+- **FFT cross-check.** The wall-to-wall repeat distance is re-derived from the
+  autocorrelation of the transverse profile and compared with the direct
+  reading; a mismatch sets `fft_ok=False`.
+
+`require_straight`, `require_fft` and `require_suspended` control which checks
+reject a detection rather than only flagging it (straightness is required by
+default).
+
+## Validation: old detector vs protocol
+
+`python3 validate_protocol.py --frames 3` runs both detectors on the **same**
+camera frames. All 33 training specimens, 3 target fields each (99 frames) at
+Scherzer defocus, 80 kV. Every detection is matched geometrically to a simulator
+`truth.tubes` segment and compared with the true outer *and* inner diameters.
+Results in [`protocol_validation.json`](../output/results_data/protocol_validation.json)
+and `protocol_validation.csv`.
+
+| | Legacy detector | Protocol detector |
+| --- | ---: | ---: |
+| Detections / matched | 168 / 158 (94%) | 158 / 144 (91%) |
+| vs true **outer** — bias | **−1.44 nm** | **+0.13 nm** |
+| vs true **outer** — MAE | 1.47 nm | 0.19 nm |
+| vs true **inner** — bias | +0.50 nm | +0.15 nm |
+| vs true **inner** — MAE | 0.59 nm | 0.22 nm |
+
+By true outer diameter (MAE against the outer diameter):
+
+| True outer | n | Legacy | Protocol |
+| --- | ---: | ---: | ---: |
+| 0–2 nm | 18 / 13 | 0.27 nm | 0.43 nm |
+| 2–4 nm | 28 / 22 | 0.83 nm | 0.24 nm |
+| 4–6 nm | 4 / 7 | 0.90 nm | 0.13 nm |
+| ≥6 nm | 108 / 102 | 1.86 nm | 0.15 nm |
+
+The legacy detector locks onto the two strongest fringes, which on multi-wall
+tubes are the *innermost* walls, so it effectively reports the inner diameter
+and under-reads the outer diameter by more the thicker the tube. On single-wall
+tubes (outer = inner) the two detectors agree, and below 2 nm the legacy reading
+is slightly closer because the protocol's outer-edge search adds about +0.4 nm
+on walls separated by only a pixel or two.
+
+Check pass rates on matched protocol detections: straight 100%, FFT 90%,
+suspended 71% (many training fields genuinely sit on support film), all three
+65%, mean confidence 0.94.
+
+Limitations of this validation: it is an offline detector-accuracy test, not an
+end-to-end scoring run — ground truth is used to pick targets and to match
+detections. Segment-level recall (0.24 legacy, 0.22 protocol over 644 truth
+segments in frame) counts every truth segment in the field, including ones too
+faint, too short or too overlapped to be measurable. The suspended-check
+reference table is calibrated on simulator vacuum frames at 80 kV and would need
+re-measuring on a real microscope or at 60 kV.
+
 ## Outputs
 
 - [Benchmark](results/benchmark/) contains the distributions, instrument-time traces, detection metadata, plot, and organizer scores.

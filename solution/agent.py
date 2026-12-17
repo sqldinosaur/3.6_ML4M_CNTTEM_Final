@@ -2,14 +2,14 @@
 import argparse
 import csv
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 import time
 
 import numpy as np
 
-from measure import measure, scout_targets
-from physics import CTFWidthInverter, VisibilityModel
+from measure import measure, measure_protocol, scout_targets
+from physics import CTFWidthInverter, VisibilityModel, scherzer_defocus_nm
 from prior import (correct_width, fit_mixture_prior, fit_prior, posterior_update,
                    predict_mixture_prior, predict_prior, reactor_log, reference_quantiles,
                    update)
@@ -23,24 +23,43 @@ class Optics:
     exposure_s: float
     defocus_nm: float  # Krivanek sign: negative = underfocus (tem_sim convention)
     c2_dial: float
-    voltage_v: float = 80_000.0  # agent sets ht=80 kV in acquire()
+    voltage_v: float = 80_000.0  # acquire() sets ht from this value
     cs_mm: float = 1.0           # tem_sim lab6 objective Cs
 
 
 SURVEY = Optics(6_000, 1.0, -4_000, 20.8)
-BALANCED = Optics(120_000, 1.5, -42, 21.0)
-THIN = Optics(170_000, 2.0, -28, 21.0)
-WIDE = Optics(85_000, 1.5, -65, 21.0)
+# Literature-protocol measurement optics: extended Scherzer defocus at 80 kV,
+# Cs = 1 mm (~-77.5 nm).  Voltage-dependent presets are built by choose_optics.
+SCHERZER_DEFOCUS_NM = scherzer_defocus_nm(1.0, 80_000)
+BALANCED = Optics(120_000, 1.5, SCHERZER_DEFOCUS_NM, 21.0)
+THIN = Optics(170_000, 2.0, SCHERZER_DEFOCUS_NM, 21.0)
+WIDE = Optics(85_000, 1.5, SCHERZER_DEFOCUS_NM, 21.0)
+# Legacy recipes retained for --detector legacy comparisons.
+LEGACY_BALANCED = Optics(120_000, 1.5, -42, 21.0)
+LEGACY_THIN = Optics(170_000, 2.0, -28, 21.0)
+LEGACY_WIDE = Optics(85_000, 1.5, -65, 21.0)
 
 
-def choose_optics(distribution, retry):
+def scherzer_optics(optics, voltage_v=SURVEY.voltage_v, cs_mm=1.0):
+    """Return measurement optics at the extended Scherzer defocus for V and Cs."""
+    return replace(optics, defocus_nm=scherzer_defocus_nm(cs_mm, voltage_v),
+                   voltage_v=float(voltage_v), cs_mm=float(cs_mm))
+
+
+def choose_optics(distribution, retry, *, voltage_v=80_000.0, cs_mm=1.0,
+                  detector="protocol"):
+    legacy = detector == "legacy"
     if retry:
-        return WIDE
-    if np.quantile(distribution, 0.30) < 1.6:
-        return THIN
-    if np.median(distribution) > 6.0:
-        return WIDE
-    return BALANCED
+        base = LEGACY_WIDE if legacy else WIDE
+    elif np.quantile(distribution, 0.30) < 1.6:
+        base = LEGACY_THIN if legacy else THIN
+    elif np.median(distribution) > 6.0:
+        base = LEGACY_WIDE if legacy else WIDE
+    else:
+        base = LEGACY_BALANCED if legacy else BALANCED
+    if legacy:
+        return replace(base, voltage_v=float(voltage_v), cs_mm=float(cs_mm))
+    return scherzer_optics(base, voltage_v, cs_mm)
 
 
 def fields(seed, n, spacing):
@@ -61,7 +80,7 @@ def acquire(scope, xy, optics, offset=(0.0, 0.0)):
         scope.move_to(*xy, dt=0.1)
     scope.set({
         "mag": optics.magnification, "obj.focus": optics.defocus_nm * 1e-9,
-        "beam.blank": 0, "mode": 0, "stem": 0, "ht": 80_000, "c2": optics.c2_dial,
+        "beam.blank": 0, "mode": 0, "stem": 0, "ht": optics.voltage_v, "c2": optics.c2_dial,
         "image.shift_x": offset[0], "image.shift_y": offset[1],
     })
     return scope.acquire(optics.exposure_s)
@@ -108,7 +127,7 @@ def _calibrated_width(tube, calibration):
 
 def experiment(scope, prior, *, policy, frames, seed, save_frames=None, calibration=None,
                survey=SURVEY, max_empty_surveys=None, min_expected_gain=0.0,
-               posterior=None):
+               posterior=None, detector="protocol", voltage_v=80_000.0, cs_mm=1.0):
     """Operator-only code. This function sees no specimen file or Truth object.
 
     ``max_empty_surveys`` caps consecutive surveys that nominate no target
@@ -137,11 +156,17 @@ def experiment(scope, prior, *, policy, frames, seed, save_frames=None, calibrat
         offset = (0.0, 0.0)
         if policy == "active" and targets:
             event, xy, offset = "target", None, targets.pop(0)
-            optics = choose_optics(estimate, retries > 0)
+            optics = choose_optics(estimate, retries > 0, voltage_v=voltage_v,
+                                   cs_mm=cs_mm, detector=detector)
         elif policy == "active" and ix < frames:
-            event, xy, optics = "survey", next(positions), survey
+            event, xy, optics = "survey", next(positions), replace(
+                survey, voltage_v=float(voltage_v), cs_mm=float(cs_mm))
         else:
-            event, xy, optics = "field", next(positions), BALANCED
+            base = LEGACY_BALANCED if detector == "legacy" else BALANCED
+            optics = (replace(base, voltage_v=float(voltage_v), cs_mm=float(cs_mm))
+                      if detector == "legacy" else
+                      scherzer_optics(base, voltage_v, cs_mm))
+            event, xy = "field", next(positions)
         frame = acquire(scope, xy, optics, offset)
         elapsed = scope.t - elapsed_start
         if event == "survey":
@@ -159,7 +184,8 @@ def experiment(scope, prior, *, policy, frames, seed, save_frames=None, calibrat
                 break
             continue
         else:
-            tubes = measure(frame.data, frame.dx * 1e9, optics=optics, physics=inverter)
+            measure_fn = measure_protocol if detector == "protocol" else measure
+            tubes = measure_fn(frame.data, frame.dx * 1e9, optics=optics, physics=inverter)
             observations.append(tubes)
             detection_count += len(tubes)
             estimate = update(prior, observations)
@@ -236,6 +262,10 @@ def main():
     parser.add_argument("--min-expected-gain", type=float, default=0.0,
                         help="stop early when successive CDF updates change less than this (nm)")
     parser.add_argument("--calibration", type=Path, help="training-only width calibration JSON")
+    parser.add_argument("--detector", choices=("protocol", "legacy"), default="protocol",
+                        help="diameter detector: literature protocol (default) or legacy paired-fringe")
+    parser.add_argument("--voltage-kv", type=float, choices=(80.0, 60.0), default=80.0,
+                        help="accelerating voltage in kV (80 default, optional 60 kV)")
     parser.add_argument("--no-score", action="store_true", help="keep target specimen geometry out of scoring")
     args = parser.parse_args()
     if args.frames < 1 or args.pixels < 64:
@@ -304,7 +334,8 @@ def main():
                     save_frames=save_frames, calibration=calibration,
                     max_empty_surveys=args.max_empty_surveys,
                     min_expected_gain=args.min_expected_gain,
-                    posterior=posterior_fn,
+                    posterior=posterior_fn, detector=args.detector,
+                    voltage_v=args.voltage_kv * 1000.0,
                 )
             archives[policy][path.stem] = distribution
             for number, (elapsed, q, count, event, optics) in enumerate(records):
@@ -325,7 +356,9 @@ def main():
                        "apparent_diameter_nm", "physics_diameter_nm", "ctf_correction_nm",
                        "detection_probability", "magnification", "defocus_nm", "exposure_s",
                        "calibrated_diameter_nm", "used_in_distribution", "visible_length_nm",
-                       "length_censored", "confidence", "x_px", "y_px", "angle_deg"])
+                       "length_censored", "confidence", "x_px", "y_px", "angle_deg",
+                       "inner_diameter_nm", "outer_minima_diameter_nm", "fft_diameter_nm",
+                       "background_ratio", "straight", "suspended", "fft_ok", "protocol"])
     return 0
 
 
