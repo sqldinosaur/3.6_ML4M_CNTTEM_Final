@@ -1,4 +1,4 @@
-"""Build output/CNT_3_6_Full_Report.pdf - a ~30-page, newbie-friendly report.
+"""Build output/CNT_3_6_Full_Report.pdf - a ~37-page, newbie-friendly report.
 
 Challenge-first narrative for Task 3.6 (Sample-Efficient Carbon Nanotube
 Characterization Using Autonomous TEM).  Written so a reader new to both
@@ -52,19 +52,19 @@ S = {
     "title": st("title", fontName="Helvetica-Bold", fontSize=26, leading=31,
                 textColor=NAVY, alignment=TA_CENTER),
     "subtitle": st("subtitle", fontSize=13, leading=18, textColor=TEAL, alignment=TA_CENTER),
-    "h1": st("h1", fontName="Helvetica-Bold", fontSize=17, leading=21, textColor=NAVY,
-             spaceBefore=16, spaceAfter=7),
-    "h2": st("h2", fontName="Helvetica-Bold", fontSize=12.5, leading=16, textColor=TEAL,
-             spaceBefore=11, spaceAfter=4),
-    "body": st("body", fontSize=10.6, leading=15.6, spaceAfter=7, alignment=TA_JUSTIFY),
-    "bullet": st("bullet", fontSize=10.6, leading=15, leftIndent=12, spaceAfter=4),
-    "cap": st("cap", fontSize=8.8, leading=12, textColor=GREY, alignment=TA_CENTER,
-              spaceAfter=4),
-    "cell": st("cell", fontSize=9.4, leading=12.5),
-    "cellw": st("cellw", fontSize=9.4, leading=12.5, textColor=colors.white),
-    "callout": st("callout", fontSize=10, leading=14.5),
-    "toc": st("toc", fontSize=11, leading=18),
-    "small": st("small", fontSize=9, leading=12.5, textColor=GREY),
+    "h1": st("h1", fontName="Helvetica-Bold", fontSize=15, leading=18.5, textColor=NAVY,
+             spaceBefore=12, spaceAfter=5),
+    "h2": st("h2", fontName="Helvetica-Bold", fontSize=11.2, leading=14.2, textColor=TEAL,
+             spaceBefore=8, spaceAfter=3),
+    "body": st("body", fontSize=9.7, leading=13.8, spaceAfter=5.5, alignment=TA_JUSTIFY),
+    "bullet": st("bullet", fontSize=9.7, leading=13.4, leftIndent=12, spaceAfter=3),
+    "cap": st("cap", fontSize=8.1, leading=10.8, textColor=GREY, alignment=TA_CENTER,
+              spaceAfter=3),
+    "cell": st("cell", fontSize=8.5, leading=11.1),
+    "cellw": st("cellw", fontSize=8.5, leading=11.1, textColor=colors.white),
+    "callout": st("callout", fontSize=9.1, leading=12.8),
+    "toc": st("toc", fontSize=10, leading=15),
+    "small": st("small", fontSize=8.4, leading=11.4, textColor=GREY),
 }
 
 
@@ -200,7 +200,7 @@ from reportlab.platypus.tableofcontents import TableOfContents
 
 S["toctitle"] = st("toctitle", fontName="Helvetica-Bold", fontSize=17, leading=21,
                    textColor=NAVY, spaceAfter=8)
-GUIDE_ITEM = st("guideitem", fontSize=9.6, leading=13.5, leftIndent=10, spaceAfter=2)
+GUIDE_ITEM = st("guideitem", fontSize=8.8, leading=12.0, leftIndent=10, spaceAfter=1.5)
 
 
 def guide(title, items):
@@ -218,20 +218,19 @@ def guide(title, items):
 
 
 class ReportDoc(SimpleDocTemplate):
-    """Records every heading so the contents page can list it with its page number."""
+    """Records top-level headings so the contents fits on one page."""
 
     def afterFlowable(self, flowable):
         style = getattr(flowable, "style", None)
-        if isinstance(flowable, Paragraph) and style is not None and style.name in ("h1", "h2"):
+        if isinstance(flowable, Paragraph) and style is not None and style.name == "h1":
             text = " ".join(flowable.getPlainText().replace("\xa0", " ").split())
-            self.notify("TOCEntry", (0 if style.name == "h1" else 1, text, self.page))
+            self.notify("TOCEntry", (0, text, self.page))
 
 
-toc_l0 = st("toc0", fontName="Helvetica-Bold", fontSize=10.8, leading=15, textColor=NAVY,
-            spaceBefore=5)
-toc_l1 = st("toc1", fontSize=9.4, leading=12.5, textColor=GREY, leftIndent=16)
+toc_l0 = st("toc0", fontName="Helvetica-Bold", fontSize=10.2, leading=15.5, textColor=NAVY,
+            spaceBefore=2)
 contents = TableOfContents()
-contents.levelStyles = [toc_l0, toc_l1]
+contents.levelStyles = [toc_l0]
 contents.dotsMinLevel = 0
 story += [P("Contents", "toctitle"), Spacer(1, 3 * mm), contents, PageBreak()]
 
@@ -361,15 +360,17 @@ story += [
     B("<b>Focus and settings matter.</b> How sharply the microscope is focused (the "
       "<b>defocus</b>), the brightness, and the exposure all change how clearly the walls show up. "
       "Choosing them well is part of the agent's job."),
-    P("Crucially for this challenge, a hollow nanotube imaged in a TEM shows up as a pair of "
-      "parallel dark lines \u2014 the two walls \u2014 and <b>the spacing between those lines is the "
-      "diameter</b>. Measuring the diameter therefore means detecting these <b>paired wall "
-      "fringes</b> and measuring the gap between them, in nanometres, using the image's known "
-      "pixel size."),
+    P("Crucially for this challenge, a hollow nanotube imaged in a TEM shows up as two parallel "
+      "dark bands \u2014 the projected walls. The tube's <b>outer diameter is the distance between the "
+      "outer edges of those bands</b>, next to the bright Fresnel fringe outside each wall; the "
+      "dark minima mark the inner walls (Section 15 shows this with a defocus experiment). Measuring the diameter "
+      "therefore means detecting these <b>paired wall fringes</b> and reading the right edges, in "
+      "nanometres, using the image's known pixel size."),
     jargon("paired wall fringe",
-           "The two walls of a hollow tube appear as two close, parallel dark stripes in the "
-           "image. The distance between the stripes equals the tube's outer diameter. Finding these "
-           "stripe-pairs reliably, even when faint or crowded, is the core measurement problem."),
+           "The two walls of a hollow tube appear as two close, parallel dark bands in the image. "
+           "The outer diameter is the distance between their outer edges, beside the bright Fresnel "
+           "fringe; the dark minima mark the inner walls. Finding and reading these wall-band pairs "
+           "reliably, even when faint or crowded, is the core measurement problem."),
     P("What a TEM image actually looks like", "h2"),
     P("The picture below shows a simulated TEM frame alongside the mask the detector builds of the "
       "tubes it finds. The dark, elongated streaks are nanotubes; the detector's task is to locate "
@@ -446,8 +447,8 @@ story += [
       "half); the other half must move from 5 nm to 4 nm, a distance of 1 nm. Because that is half "
       "the total sand moving 1 nm, the W1 is 0.5 \u00d7 1 = <b>0.5 nm</b>. If instead your estimate had "
       "been \u201challf 2 nm, half 4.2 nm,\u201d only half the sand moves 0.2 nm, giving W1 = 0.1 nm \u2014 a "
-      "better score, because you were closer. This is why a W1 of 0.44 nm (our result) is a genuinely "
-      "tight match, while 1.7 nm (the old method) is noticeably loose."),
+      "better score, because you were closer. This is why a W1 of 0.44 nm (our reactor-log starting "
+      "estimate) is a genuinely tight match, while 1.7 nm (the old method) is noticeably loose."),
     callout("Reading W1 numbers in this report",
             "As a rough feel: W1 under ~0.5 nm is a good match for these samples; around 1\u20132 nm is "
             "loose; several nm means the estimate is badly off. The agent's job is to push W1 as "
@@ -539,22 +540,64 @@ story += [
       "evaluation specimens were grown hotter, up to 1,090 \u00b0C. A model that learns how diameter depends on "
       "temperature from the training set must extrapolate to most of the evaluation set. This is why the earlier, "
       "flexible prior did badly (Section 9)."),
-    P("What the reactor log cannot predict", "h2"),
-    P("The main diameter is predictable. Three other features of the distribution are not, and they matter for the rest "
-      "of the report."),
-    B("<b>The spread.</b> The spread (sigma) of the main population ranges from 0.10 to 0.35 between specimens. Its "
-      "correlation with each reactor value is weak: between \u22120.20 and +0.22. So the log says little about whether a "
-      "sample is tightly clustered or broad."),
-    B("<b>A double-walled population.</b> In 13 training and 10 evaluation specimens there is a second population at "
-      "exactly 1.35 times the main diameter. It occurs almost only when the main diameter is below about 2.5 nm, and its "
-      "share rises with the feed rate. This one is largely predictable."),
-    B("<b>Other hidden populations.</b> In 9 training and 7 evaluation specimens there is a population at an unrelated "
-      "size: either much thinner (0.27 to 0.45 times the main diameter) or much thicker (2.3 to 3.8 times). Nothing in "
-      "the log signals it."),
+    P("Hidden rules in the specimen files", "h2"),
+    P("A direct analysis of all 58 public specimen files (33 training, 25 evaluation) shows that most hidden values are "
+      "set by simple formulas, much of each file never changes, and the rest is genuinely random. The score does not use "
+      "the tubes the simulator places: <i>score.py</i> builds the true distribution from each population's share, median "
+      "and spread, floors it at 0.4 nm and takes 1,000 quantiles from 200,000 random draws. That sampling adds a noise "
+      "floor of about 0.005 nm (worst case 0.021 nm), negligible next to scores of about 0.4 nm."),
+    table(["Hidden field", "What determines it", "Evidence across the 58 files"],
+          [["Main-population median", "0.85 \u00d7 catalyst size, exactly",
+            "Largest deviation 0.0046 nm, inside the \u00b10.005 nm rounding of the logged catalyst"],
+           ["Double-walled partner", "Present only if main diameter < 2.5 nm; size exactly 1.35\u00d7; share \u2248 "
+            "1.2 \u00d7 feed<sup>1.5</sup>", "23 of 25 specimens below 2.5 nm, 0 of 33 above; ratio 1.3500 every time; "
+            "share within \u00b10.02 of the feed formula"],
+           ["Diameter spread (sigma)", "Random; one value per specimen, shared by all its populations",
+            "Range 0.10\u20130.35; |correlation| with any log value \u2264 0.23"],
+           ["Hidden thin and thick families", "Random",
+            "8 specimens each; thin 0.27\u20130.60\u00d7 main, thick 2.2\u20133.8\u00d7 main"],
+           ["Single-walled bundling and bending", "Temperature, exactly",
+            "Share = 0.000888 \u00d7 T \u2212 0.0774; second bundle = 30 \u00d7 share \u2212 12; bend = 20,000 \u00d7 share "
+            "\u2212 6,000. Double-walled tubes usually take half the share (17 of 23)"],
+           ["Median tube length; soot", "Growth time / temperature and feed, with scatter",
+            "Length log\u2013log slope 0.95 (raw r = 0.89), floor 300 nm; soot r = \u22120.77 with T, +0.51 with feed"],
+           ["Tube density; tip-catalyst share; support film, contamination, clumping",
+            "Random; or constant in every file",
+            "Density and tip share show no log relation; film, hole sizes (500\u20131,400 nm) and 6 nm layer are "
+            "identical in all 58 files"]],
+          [34, 62, 76]),
+    Spacer(1, 2 * mm),
+    P("Two figures show the extra populations and the temperature-driven patterns. Wall count follows the main diameter: "
+      "single-walled up to 2.32 nm, double-walled 2.44\u20132.96 nm, 2\u20134 walls 3.27\u20134.59 nm, and 3\u20139 walls "
+      "from 7.7 nm upward. Multi-walled bundling takes one of two fixed presets."),
+]
+story += fig("dataset_02_populations.png",
+             "Size of every extra population relative to the main one. Double-walled partners sit exactly on the 1.35\u00d7 "
+             "line and appear only for main diameters below 2.5 nm.", width_mm=160, wide=True)
+story += fig("dataset_03_hidden_rules.png",
+             "Left: single-walled bundling is an exact linear function of temperature. Middle: median tube length grows "
+             "with growth time, with a floor at 300 nm. Right: soot falls with temperature.", width_mm=160, wide=True)
+story += [
+    P("Artifacts of the data generator", "h2"),
+    P("These patterns are consequences of how the specimens were generated, and a real CVD dataset would not show them: "
+      "rules without scatter (real diameter-to-catalyst ratios are roughly 0.6\u20131.0, not an exact 0.85); sharp "
+      "thresholds (the double-walled partner only below 2.5 nm, fixed wall-count boundaries, the 300 nm length floor); one "
+      "spread per specimen shared by all populations; and identical sample preparation in all 58 files. Eval S16 (20% of "
+      "its distribution) and train S18 (8%) contain populations below 0.4 nm that the score and simulator clamp to exactly "
+      "0.4 nm. The largest logged catalyst, 16.66 nm, appears in both splits and gives the same 14.16 nm main diameter; "
+      "this may be a generator cap, though there are only two cases. No reactor log or specimen seed repeats, so "
+      "coincident values (for example feed 0.31 or time 7.0) are rounding, not leakage."),
+    P("<b>The split difference is temperature.</b> The 18 of 25 evaluation runs hotter than any training run (up to "
+      "1,090 \u00b0C) do not follow different diameter rules, because temperature does not enter the scored diameters. But "
+      "hotter evaluation runs have more strongly bundled thin tubes (mean bundling share 0.79 versus 0.64 in training). "
+      "Bundles are where our detector struggled, so the evaluation set is harder to image even though its diameters obey "
+      "the same rules. The analysis has limits: it infers patterns from 58 files, \u201cexact\u201d means exact to the "
+      "rounding of the log and stored numbers, and the encrypted 28-specimen test set was not opened and may differ."),
     callout("Why this matters for everything that follows",
             "The reactor log fixes where the main population sits but not how spread out it is, and it gives no warning of "
-            "hidden populations. The best possible prior will therefore still be wrong on specimens with an unusual spread "
-            "or a hidden population. Those are exactly the errors imaging is supposed to correct.", bg=AMBER, border=RUST),
+            "hidden populations. Imaging must discover exactly that random part: each specimen's spread and the hidden thin "
+            "and thick families. Because real data would not obey these exact rules, results here overstate how well a "
+            "reactor-log prior would transfer to real samples.", bg=AMBER, border=RUST),
     Spacer(1, 3 * mm),
 ]
 
@@ -607,8 +650,8 @@ story += [
       "truth, or any information about other specimens except through the prior fitted on the training set. This boundary "
       "is enforced in the code: the function that runs an experiment is never given the specimen path or the Truth object."),
     P("How the budget was actually spent", "h2"),
-    P("The live run on the 25 evaluation specimens (seed 19, blend update) recorded every frame, which shows where the "
-      "time went."),
+    P("The archived live run on the 25 evaluation specimens (legacy detector, seed 19, blend update) recorded every "
+      "frame, which shows where the time went."),
     table(["Quantity", "Value", "What it means"],
           [["Frames taken", "299 of a possible 300", "Only one run stopped early."],
            ["Survey frames", "213 (71%), 8.5 per run", "Most of the budget is spent looking for targets."],
@@ -1164,7 +1207,6 @@ story += [
       "range is about plus or minus 4.5 points, so its 5.8% could lie anywhere from about 1% to 10%. The difference between "
       "the thinnest and middle ranges is within that uncertainty. The robust conclusions are that recall is low in every "
       "range, and that wide tubes are found more often than narrow ones."),
-    P("Figure: width bias", "h2"),
     guide("How to read the width-bias chart", [
         "Each orange bar is the median amount by which the detector's width differs from the truth, in nanometres. "
         "A negative value means the detector reads too small.",
@@ -1180,33 +1222,72 @@ story += [
       "\u22121.38 nm for the widest. The averages are more negative still for wide tubes (\u22121.67 nm), so the effect is "
       "not caused by a few outliers. In proportion, an error of 1.4 nm on a tube 7 nm wide is about 20%, and that goes "
       "straight into the width distribution the agent reports."),
-    P("Two explanations are plausible. The rule that locates each wall may place it slightly inward. Or the microscope "
-      "optics may change the apparent spacing, which is the subject of the next subsection. The data alone do not "
-      "separate the two."),
-    P("How the correction is used. The agent applies a piecewise-linear correction with knots at 1, 3, 5 and 8 nm, stored "
-      "in solution/results/width_calibration.json. The earlier single correction of about 1.6 nm was fitted only to tubes "
-      "of 6 nm and above, so it said nothing about the thin range. The new correction was fitted on the same 33 training "
-      "specimens used to measure the bias. On those specimens it will look better than it would on new specimens, and it "
-      "has not yet been tested on evaluation specimens."),
-    P("A deeper look: how the optics change apparent width", "h2"),
-    P("A transmission electron microscope does not record the sample exactly as it is. The objective lens introduces a "
-      "predictable distortion. Its size depends on how far the lens is set from perfect focus, called the defocus, and on "
-      "built-in imperfections in the lens, called aberrations. Together these determine a function called the contrast "
-      "transfer function, or CTF. It describes how strongly each level of fine detail in the sample reaches the camera, and "
-      "with what shift. For fine features such as tube walls, the spacing between the two dark lines can therefore look "
-      "slightly larger or smaller than the real spacing, depending on the focus."),
+    P("Defocus and Fresnel fringes: where the outer wall really is", "h2"),
+    P("A direct defocus experiment on two training specimens shows the main cause: the dark fringes the legacy detector "
+      "pairs are the <i>inner</i> walls of multi-walled tubes. One suspended multi-walled tube in each of S3 (4 walls) and "
+      "S2 (6 walls) was imaged at the same position at seven defocus values from \u221210 to \u2212400 nm (80 kV, "
+      "Cs = 1 mm). The simulator's true atom map located the tube exactly, so each profile could be compared with the "
+      "true inner and outer walls. Three readings were taken per frame: the legacy detector, the spacing between the two "
+      "darkest minima, and the spacing between the outer edges of the dark bands at the steepest rise into the bright "
+      "Fresnel fringe outside each wall."),
+    table(["Reading (nm)", "S3: 4 walls (true inner 5.90, outer 7.89)", "S2: 6 walls (true inner 11.02, outer 14.46)"],
+          [["Dark minimum to dark minimum, all 7 defocus values", "6.00\u20136.67 (tracks inner)",
+            "11.06\u201312.00 (tracks inner)"],
+           ["Outer edge to outer edge, all 7 defocus values", "7.83\u20138.17 (within ~0.3)",
+            "13.18\u201314.59 (within ~0.3)"],
+           ["Legacy detector across defocus", "6.57\u20137.38 (under-reads by 0.5\u20131.3)",
+            "10.96\u201313.12 (under-reads by 1.3\u20133.5; one 23.36 reading at \u221242 nm)"]],
+          [50, 61, 61]),
+    Spacer(1, 2 * mm),
+    B("<b>The darkest line marks the inner wall, not the outer wall.</b> Looking through a hollow tube, the beam crosses "
+      "the most carbon just inside the inner wall, so that is where the image is darkest. Minimum-to-minimum spacing "
+      "therefore gives roughly the inner diameter at every defocus."),
+    B("<b>The outer wall sits at the outer edge of the dark band, next to the bright Fresnel fringe.</b> Edge-to-edge "
+      "spacing came within about 0.3 nm of the true outer diameter in 13 of the 14 frames."),
+    B("<b>Changing defocus alone does not fix the legacy detector.</b> It under-reads at every defocus, by 0.5\u20131.3 nm "
+      "on S3 and 1.3\u20133.5 nm on S2, because it pairs whichever dark fringes are strongest. Strong underfocus at "
+      "\u2212150 and \u2212400 nm also adds spurious detections of 1.7\u20135 nm \u2014 pairs of Fresnel fringes within "
+      "one wall band mistaken for small tubes."),
+    B("<b>Consequence for measurement.</b> Outer diameter must be read from the outer edge of each dark band, not the dark "
+      "minimum; for few-walled tubes the two are close, but for thick tubes they differ by about the wall thickness on each "
+      "side. Stay near Scherzer or mild underfocus, because strong underfocus creates extra fringes. This accounts for most "
+      "of the width under-reading in the legacy calibration (up to \u22121.4 nm for wide tubes), and it changes the earlier "
+      "protocol idea: centre-to-centre of the outermost dark minima measures the inner diameter of a thick multi-walled "
+      "tube in projection, not the outer one."),
+]
+story += fig("defocus_fresnel_S2.png",
+             "Training specimen S2 (6 walls, 0.235 nm per pixel). Top: the tube at four defocus values, with true outer "
+             "(red) and inner (blue) walls dashed. Bottom left: brightness across the tube; the dark minima line up with "
+             "the inner walls. Bottom right: legacy detector readings against defocus; the bright Fresnel fringe outside "
+             "each outer wall grows with underfocus and is strongest at \u2212400 nm.", width_mm=145, wide=True)
+story += [
+    callout("Limits of the defocus check",
+            "One tube in each of two specimens, one frame per defocus, both suspended over a hole. The search windows for "
+            "the minimum and edge readings used the true radii, so those two columns show where the true walls fall in the "
+            "image; they are not yet a blind measurement method. The full test across the 33 training specimens (99 frames) "
+            "is the step-3 validation of the literature protocol in Section 15b.", bg=AMBER, border=RUST),
+    P("How the correction is used. The legacy agent applies a piecewise-linear correction with knots at 1, 3, 5 and 8 nm, "
+      "stored in solution/results/width_calibration.json. The earlier single correction of about 1.6 nm was fitted only to "
+      "tubes of 6 nm and above. The new correction was fitted on the same 33 training specimens used to measure the bias, so "
+      "it has not yet been tested on evaluation specimens. The literature protocol in Section 15b replaces that biased "
+      "measurement rule for outer diameters."),
+    P("The optics view: contrast transfer and the physics benchmark", "h2"),
+    P("A TEM does not record the sample exactly as it is: the objective lens maps each level of fine detail through a "
+      "contrast transfer function (CTF) that depends on defocus and aberrations. With 80 kV and spherical aberration 1 mm, "
+      "the sharpest focus (Scherzer defocus) is about \u221278 nm; the legacy detector's imaging shots used \u221228 to "
+      "\u221265 nm, while the protocol uses extended Scherzer \u221277.5 nm. A forward model estimates how a known wall "
+      "spacing appears at a given focus, giving a physics-based width correction."),
     jargon("contrast transfer function (CTF)",
            "A CTF is a curve that says how much each size of detail in the sample survives the trip through the lens, and "
            "whether it is shifted. It depends on focus, so the same tube can look a little wider or narrower purely because "
            "of how the microscope was focused. Correcting for it needs a model of the lens, not just the image."),
-    P("The simulator uses lens settings of 80 kV with a spherical aberration of 1 mm. Under these conditions the sharpest "
-      "focus (the Scherzer defocus) is about \u221278 nm. The agent's imaging shots use about \u221242 nm, a little less "
-      "than sharp focus. A forward model estimates how a known wall spacing would appear at a given focus, and the inverse "
-      "gives a physics-based width correction that depends on focus as well as on the measured spacing."),
-    P("The physics correction was tested offline, on the detections archived by the earlier benchmark, rather than in new "
-      "live runs. On its own the focus correction changes the mean error by only about +0.003 nm, which is why it is a "
-      "secondary lever. Most of the physics-layer improvement comes from a different step, which reweights each detection by "
-      "how likely that tube was to be seen at all."),
+    P("On its own the focus correction changes the mean error by only about +0.003 nm, so it is a secondary lever. The "
+      "physics layer was tested offline on archived detections: mean W1 fell from 1.500 nm for the earlier method to "
+      "1.444 nm with relative CTF correction and reweighting, and to 1.449 nm with absolute CTF correction. The changes are "
+      "concentrated on a few specimens (largest on S24, S15 and S9; S3 worsens by about +0.6 nm), and the paired bootstrap "
+      "interval for the average change is \u22120.056 nm with a range that includes zero, so the improvement is suggestive "
+      "but not established. Most of the physics-layer gain comes from reweighting each detection by how likely that tube "
+      "was to be seen at all."),
     guide("How to read the physics benchmark", [
         "Left panel: mean W1 for each variant, on the same archived detections. Lower is better. The first bar is the recipe "
         "alone and the second is the earlier method. The two teal-coloured variants add the new physics layer.",
@@ -1218,11 +1299,6 @@ story += fig("09_physics_benchmark.png",
              "Physics-layer offline benchmark on the archived detections: mean W1 by variant (left) and "
              "per-specimen legacy against physics for the changed specimens (right).", width_mm=140)
 story += [
-    P("Mean W1 falls from 1.500 nm for the earlier method to 1.444 nm with the relative CTF correction and reweighting, and to "
-      "1.449 nm with an absolute CTF correction. The largest changes are on S24 (about \u22121.0 nm), S15 (about \u22120.6 nm) and "
-      "S9 (about \u22120.4 nm). S3 becomes worse, by about +0.6 nm. The right-hand panel shows that the improvement is "
-      "concentrated on a few specimens. The paired bootstrap interval for the change in average error reported in the project's "
-      "physics analysis is \u22120.056 nm with a range that includes zero, so the improvement is suggestive but not established."),
     P("Why the legacy detector mattered for the whole system", "h2"),
     P("The practical conclusion for the legacy detector is direct. Recall of about 12% means that most runs see only a handful of "
       "tubes. The median live run had two detections, with a range from zero to thirteen. A posterior built from two or three "
@@ -1615,7 +1691,6 @@ faqs = [
 story += [P("20 &nbsp; Frequently asked questions", "h1")]
 for q, a in faqs:
     story += [P(f"<b>Q. {q}</b>", "body"), P(f"A. {a}", "body")]
-story += [PageBreak()]
 
 # ============================ 20. GLOSSARY ============================
 glossary = [
@@ -1698,8 +1773,8 @@ if _ms_rows:
 
 # ============================ build ============================
 doc = ReportDoc(str(PDF), pagesize=A4,
-                leftMargin=18 * mm, rightMargin=18 * mm,
-                topMargin=16 * mm, bottomMargin=18 * mm,
+                leftMargin=15 * mm, rightMargin=15 * mm,
+                topMargin=13 * mm, bottomMargin=15 * mm,
                 title="CNT 3.6 - Full Report",
                 author="Autonomous TEM CNT project")
 doc.multiBuild(story, onFirstPage=footer, onLaterPages=footer)
