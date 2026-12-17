@@ -138,7 +138,7 @@ Data:
 ## Read More
 
 - **Video (2 min):** [`output/CNT_3_6_video.mp4`](output/CNT_3_6_video.mp4) — earlier iteration; numbers predate the protocol update
-- **2-page summary:** [`output/HACKATHON_2Page_Summary.pdf`](output/HACKATHON_2Page_Summary.pdf)
+- **2-page summary (submission-ready):** [`output/HACKATHON_2Page_Summary.pdf`](output/HACKATHON_2Page_Summary.pdf)
 - **Protocol report:** [`output/TEM_Diameter_Protocol_Report.pdf`](output/TEM_Diameter_Protocol_Report.pdf)
 - **Full report:** [`output/CNT_3_6_Full_Report.pdf`](output/CNT_3_6_Full_Report.pdf) (37 pages, including the dataset-rules, defocus/Fresnel, and protocol results)
 - **Technical guide:** [`output/CNT_3_6_Explanation_and_Improvements.pdf`](output/CNT_3_6_Explanation_and_Improvements.pdf)
