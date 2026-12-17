@@ -1,7 +1,7 @@
 # Autonomous TEM Carbon Nanotube Characterization
 
 **Hackathon:** Microscopy Hackathon 3 | **Challenge:** 3.6  
-**Team:** Dinesh Krishna Kumar, Sritej K  
+**Team:** Dinesh Krishnakumar, Sritej K  
 **Goal:** Estimate tube diameter distributions from 12 camera frames
 
 ---
@@ -173,4 +173,4 @@ Data:
 
 ---
 
-*Team: Dinesh Krishna Kumar, Sritej K*
+*Team: Dinesh Krishnakumar, Sritej K*

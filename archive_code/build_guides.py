@@ -170,7 +170,7 @@ def footer(canvas, doc):
     canvas.setFont("Helvetica", 7.2)
     canvas.setFillColor(GREY)
     canvas.drawString(MARGIN, y, "Microscopy Hackathon 3  ·  Challenge 3.6  ·  Autonomous TEM CNT characterisation")
-    canvas.drawRightString(PAGE_W - MARGIN, y, f"Dinesh Krishna Kumar  ·  Sritej K  ·  Page {doc.page} of 2")
+    canvas.drawRightString(PAGE_W - MARGIN, y, f"Dinesh Krishnakumar  ·  Sritej K  ·  Page {doc.page} of 2")
     canvas.restoreState()
 
 
@@ -208,9 +208,7 @@ def hero_banner():
           "accurate carbon-nanotube diameter distributions.", "banner_sub"),
     ]
     right = [
-        P("Dinesh Krishna Kumar<br/>Sritej K", "banner_team"),
-        Spacer(1, 1.0 * mm),
-        P("2-page summary<br/>December 2026", "banner_tag"),
+        P("Dinesh Krishnakumar<br/>Sritej K", "banner_team"),
     ]
     inner = Table([[left, right]], colWidths=[CONTENT_W * 0.77, CONTENT_W * 0.23])
     inner.setStyle(TableStyle([
@@ -611,7 +609,7 @@ if __name__ == "__main__":
         leftMargin=MARGIN, rightMargin=MARGIN,
         topMargin=10 * mm, bottomMargin=13 * mm,
         title="Autonomous TEM Carbon Nanotube Characterisation - 2-page summary",
-        author="Dinesh Krishna Kumar, Sritej K",
+        author="Dinesh Krishnakumar, Sritej K",
         subject="Microscopy Hackathon 3 - Challenge 3.6",
     )
     doc.build(summary_story(), onFirstPage=footer, onLaterPages=footer)

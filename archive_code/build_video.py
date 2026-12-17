@@ -32,9 +32,9 @@ PAUSE_S = 0.45
 
 SLIDES = [
     dict(title="Autonomous TEM characterisation of carbon nanotubes",
-         caption="Microscopy Hackathon 3 \u00b7 Challenge 3.6\nDinesh Krishna Kumar \u00b7 Sritej K",
+         caption="Microscopy Hackathon 3 \u00b7 Challenge 3.6\nDinesh Krishnakumar \u00b7 Sritej K",
          say="Autonomous T E M characterisation of carbon nanotubes, challenge 3 point 6. "
-             "By Dinesh Krishna Kumar and Sritej K."),
+             "By Dinesh Krishnakumar and Sritej K."),
     dict(title="1. The data: diameter follows the catalyst", image="method_01_specimen_rule.png",
          caption="Main diameter = 0.85 \u00d7 catalyst size in all 58 specimens. "
                  "18 of 25 evaluation runs are hotter than any training run.",
