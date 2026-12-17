@@ -591,7 +591,7 @@ def summary_story():
         [
             P("<b>Open code and reproducible evidence:</b> "
               "<link href='https://github.com/sqldinosaur/CNT_TEM_1' color='#00616E'><u>github.com/sqldinosaur/CNT_TEM_1</u></link> "
-              "\u00b7 43 passing tests \u00b7 37-page full report + 6-page protocol report \u00b7 raw results "
+              "\u00b7 43 passing tests \u00b7 40-page full report, 6-page protocol report and 6-page artifact study \u00b7 raw results "
               "JSON/CSV in <font face='Courier'>output/results_data/</font>.", "box_body"),
             Spacer(1, 0.9 * mm),
             P("<b>Next:</b> reweight detections by 1 / detection probability to remove selection bias; "

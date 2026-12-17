@@ -1,4 +1,4 @@
-"""Build output/CNT_3_6_Full_Report.pdf - a ~37-page, newbie-friendly report.
+"""Build output/CNT_3_6_Full_Report.pdf - a ~40-page, newbie-friendly report.
 
 Challenge-first narrative for Task 3.6 (Sample-Efficient Carbon Nanotube
 Characterization Using Autonomous TEM).  Written so a reader new to both
@@ -53,11 +53,11 @@ S = {
                 textColor=NAVY, alignment=TA_CENTER),
     "subtitle": st("subtitle", fontSize=13, leading=18, textColor=TEAL, alignment=TA_CENTER),
     "h1": st("h1", fontName="Helvetica-Bold", fontSize=15, leading=18.5, textColor=NAVY,
-             spaceBefore=12, spaceAfter=5),
+             spaceBefore=10, spaceAfter=4),
     "h2": st("h2", fontName="Helvetica-Bold", fontSize=11.2, leading=14.2, textColor=TEAL,
              spaceBefore=8, spaceAfter=3),
-    "body": st("body", fontSize=9.7, leading=13.8, spaceAfter=5.5, alignment=TA_JUSTIFY),
-    "bullet": st("bullet", fontSize=9.7, leading=13.4, leftIndent=12, spaceAfter=3),
+    "body": st("body", fontSize=9.7, leading=13.4, spaceAfter=5.0, alignment=TA_JUSTIFY),
+    "bullet": st("bullet", fontSize=9.7, leading=13.1, leftIndent=12, spaceAfter=2.5),
     "cap": st("cap", fontSize=8.1, leading=10.8, textColor=GREY, alignment=TA_CENTER,
               spaceAfter=3),
     "cell": st("cell", fontSize=8.5, leading=11.1),
@@ -89,7 +89,7 @@ def fig(name, caption, width_mm=150, wide=False):
     img = Image(str(path), width=width, height=width * h / w)
     cap = Paragraph(caption, S["cap"])
     # Only keep image+caption together; do not reserve a whole page.
-    return [Spacer(1, 1 * mm), KeepTogether([img, cap]), Spacer(1, 2 * mm)]
+    return [Spacer(1, 0.8 * mm), KeepTogether([img, cap]), Spacer(1, 1.5 * mm)]
 
 
 def table(headers, rows, widths, header_color=TEAL):
@@ -116,9 +116,9 @@ def callout(title, text, bg=LIGHT, border=NAVY):
         ("BACKGROUND", (0, 0), (-1, -1), bg),
         ("BOX", (0, 0), (-1, -1), 0.8, border),
         ("LEFTPADDING", (0, 0), (-1, -1), 9), ("RIGHTPADDING", (0, 0), (-1, -1), 9),
-        ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
     ]))
-    return KeepTogether([t, Spacer(1, 4 * mm)])
+    return KeepTogether([t, Spacer(1, 2.5 * mm)])
 
 
 def jargon(term, text):
@@ -140,6 +140,7 @@ LEGACY = dt["comparison_legacy_published"]["legacy_prior_mean_w1_nm"]
 IMP = abs(dt["comparison_legacy_published"]["mixture_prior_improvement_pct"])
 agg = ms["aggregates"]
 PD = ms["paired_posterior_minus_cdf"]
+_v_toc = pv["legacy"]["detections"] + pv["protocol"]["detections"]
 
 
 def footer(canvas, doc):
@@ -212,9 +213,9 @@ def guide(title, items):
         ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#EEF5F7")),
         ("BOX", (0, 0), (-1, -1), 0.6, TEAL),
         ("LEFTPADDING", (0, 0), (-1, -1), 9), ("RIGHTPADDING", (0, 0), (-1, -1), 9),
-        ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
     ]))
-    return KeepTogether([t, Spacer(1, 3 * mm)])
+    return KeepTogether([t, Spacer(1, 2 * mm)])
 
 
 class ReportDoc(SimpleDocTemplate):
@@ -227,12 +228,177 @@ class ReportDoc(SimpleDocTemplate):
             self.notify("TOCEntry", (0, text, self.page))
 
 
-toc_l0 = st("toc0", fontName="Helvetica-Bold", fontSize=10.2, leading=15.5, textColor=NAVY,
-            spaceBefore=2)
-contents = TableOfContents()
-contents.levelStyles = [toc_l0]
-contents.dotsMinLevel = 0
-story += [P("Contents", "toctitle"), Spacer(1, 3 * mm), contents, PageBreak()]
+# ---- a designed contents page: sections grouped into parts, two columns ----
+TOC_PART = st("tocpart", fontName="Helvetica-Bold", fontSize=8.6, leading=11,
+              textColor=colors.white)
+TOC_NUM = st("tocnum", fontName="Helvetica-Bold", fontSize=9.6, leading=12.0, textColor=TEAL)
+TOC_TITLE = st("toctitle_i", fontName="Helvetica-Bold", fontSize=9.2, leading=11.6, textColor=NAVY)
+TOC_BLURB = st("tocblurb", fontSize=7.6, leading=9.8, textColor=colors.HexColor("#5C6E74"))
+TOC_PAGE = st("tocpage", fontName="Helvetica-Bold", fontSize=9.2, leading=11.6, textColor=TEAL,
+              alignment=TA_CENTER)
+
+# Short title + one-line "what you get", keyed by section number.
+TOC_ITEMS = {
+    "1": ("Executive summary", "What was built, what it scores, what is uncertain"),
+    "2": ("The challenge in plain words", "The task, the budget and the rules of the game"),
+    "3": ("Background: carbon nanotubes", "What a tube is and why its diameter matters"),
+    "4": ("Background: how a TEM sees atoms", "Lenses, contrast and why walls look like dark bands"),
+    "5": ("Background: the ML ideas you need", "Priors, posteriors, active choice, uncertainty"),
+    "6": ("The scoring rule", "Wasserstein-1 distance and instrument time"),
+    "7": ("The data and the simulator", "58 specimens, hidden generator rules and artifacts"),
+    "8": ("System overview", "The five steps and the microscope presets"),
+    "9": ("Step 1 \u2014 Starting estimate", "Turning a reactor log into a diameter distribution"),
+    "10": ("Step 2 \u2014 Survey and target", "Finding tubes cheaply, then zooming in"),
+    "11": ("Step 3 \u2014 Measuring a tube", "From a noisy frame to a diameter and a confidence"),
+    "12": ("Step 4 \u2014 Building the estimate", "CDF blend against the Bayesian update"),
+    "13": ("Step 5 \u2014 Knowing when to stop", "The stopping rule and the time it saves"),
+    "14": ("Measuring tube length", "What works, and why length is not yet reported"),
+    "15": ("The tube-finder, measured", "Recall, width bias and the defocus/Fresnel experiment"),
+    "16": ("Two ways to measure a diameter", "Our detector, the literature protocol, and the evidence"),
+    "17": ("Imaging artifacts", "Defocus, beam damage, support film, tilt \u2014 measured"),
+    "18": ("Results", "Prior, active imaging and baselines over three seeds"),
+    "19": ("Statistical significance", "Paired bootstrap intervals and what they allow"),
+    "20": ("Discussion", "Principles, limitations and what they mean"),
+    "21": ("Future work", "The next experiments, in priority order"),
+    "22": ("Frequently asked questions", "Short answers to the obvious objections"),
+    "23": ("Glossary", "Every term used, in plain language"),
+    "A": ("Appendix A \u2014 Per-specimen results", "All 25 specimens, protocol detector, 3 seeds"),
+}
+TOC_PARTS_LEFT = [
+    ("PART I", "Orientation", ["1", "2", "3", "4", "5", "6"]),
+    ("PART II", "What we are given", ["7", "8"]),
+    ("PART III", "How the agent works", ["9", "10", "11", "12", "13", "14"]),
+]
+TOC_PARTS_RIGHT = [
+    ("PART IV", "Can we trust a number?", ["15", "16", "17"]),
+    ("PART V", "Results and evidence", ["18", "19"]),
+    ("PART VI", "Reflection and reference", ["20", "21", "22", "23", "A"]),
+]
+TOC_PATHS = [
+    ("In ten minutes", "1 → 18 → 19", "The claim, the numbers behind it, and how certain they are."),
+    ("New to microscopy or ML", "3 → 4 → 5 → 6", "Everything the rest of the report assumes, from scratch."),
+    ("Judging the measurement", "15 → 16 → 17", "Where the error came from, how it was fixed, what still bites."),
+    ("Reproducing the work", "8 → 9–13 → Appendix A", "Presets, each step of the loop, and every specimen score."),
+]
+
+
+def _toc_column(parts, pages, width_mm=84.0):
+    data, cmds = [], []
+    w_num, w_page = 8.0, 9.0
+    w_title = width_mm - w_num - w_page
+    for part_no, part_name, keys in parts:
+        data.append([Paragraph(f"{part_no}&nbsp;&nbsp;&nbsp;{part_name.upper()}", TOC_PART), "", ""])
+        r = len(data) - 1
+        cmds += [("SPAN", (0, r), (2, r)), ("BACKGROUND", (0, r), (2, r), NAVY),
+                 ("LEFTPADDING", (0, r), (2, r), 5), ("TOPPADDING", (0, r), (2, r), 3),
+                 ("BOTTOMPADDING", (0, r), (2, r), 3)]
+        for key in keys:
+            title, blurb = TOC_ITEMS.get(key, (key, ""))
+            page = pages.get(key, "")
+            data.append([Paragraph(key, TOC_NUM),
+                         [Paragraph(title, TOC_TITLE), Paragraph(blurb, TOC_BLURB)],
+                         Paragraph(str(page), TOC_PAGE)])
+            r = len(data) - 1
+            cmds += [("LINEBELOW", (0, r), (2, r), 0.3, colors.HexColor("#DCE6E9"))]
+    t = Table(data, colWidths=[w_num * mm, w_title * mm, w_page * mm])
+    t.setStyle(TableStyle(cmds + [
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (0, -1), 0), ("RIGHTPADDING", (0, 0), (0, -1), 2),
+        ("LEFTPADDING", (1, 0), (1, -1), 0), ("RIGHTPADDING", (1, 0), (1, -1), 3),
+        ("TOPPADDING", (0, 0), (-1, -1), 3.0), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.0),
+    ]))
+    return t
+
+
+def _toc_glance(width_mm):
+    facts = [
+        ("Task", "Estimate each specimen's nanotube diameter distribution from a reactor log "
+                 "and at most 12 TEM frames"),
+        ("Evidence", f"3 seeds \u00d7 25 held-out specimens, paired bootstrap intervals, "
+                     f"{_v_toc} detector-level comparisons on identical frames"),
+        ("Headline", f"W1 {LEGACY:.2f} \u2192 {PRIOR:.3f} nm from the log alone, "
+                     f"{agg['active_posterior']['mean_w1_nm']:.3f} nm after protocol imaging"),
+        ("New in this version", "Hidden dataset rules (\u00a77), the defocus/Fresnel experiment "
+                                "(\u00a715), the literature protocol (\u00a716) and the artifact "
+                                "study (\u00a717)"),
+    ]
+    rows = [[Paragraph("REPORT AT A GLANCE", TOC_PART), ""]]
+    cmds = [("SPAN", (0, 0), (1, 0)), ("BACKGROUND", (0, 0), (1, 0), TEAL),
+            ("LEFTPADDING", (0, 0), (1, 0), 5), ("TOPPADDING", (0, 0), (1, 0), 3),
+            ("BOTTOMPADDING", (0, 0), (1, 0), 3)]
+    for name, text in facts:
+        rows.append([Paragraph(name, TOC_TITLE), Paragraph(text, TOC_BLURB)])
+        r = len(rows) - 1
+        cmds.append(("LINEBELOW", (0, r), (1, r), 0.3, colors.HexColor("#DCE6E9")))
+    t = Table(rows, colWidths=[24 * mm, (width_mm - 24.0) * mm])
+    t.setStyle(TableStyle(cmds + [
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 1), (-1, -1), 0), ("RIGHTPADDING", (0, 1), (0, -1), 3),
+        ("TOPPADDING", (0, 1), (-1, -1), 4.4), ("BOTTOMPADDING", (0, 1), (-1, -1), 4.4),
+    ]))
+    return t
+
+
+def _toc_paths(width_mm):
+    rows = [[Paragraph("FOUR WAYS TO READ THIS REPORT", TOC_PART), ""]]
+    cmds = [("SPAN", (0, 0), (1, 0)), ("BACKGROUND", (0, 0), (1, 0), TEAL),
+            ("LEFTPADDING", (0, 0), (1, 0), 5), ("TOPPADDING", (0, 0), (1, 0), 3),
+            ("BOTTOMPADDING", (0, 0), (1, 0), 3)]
+    for name, route, why in TOC_PATHS:
+        rows.append([Paragraph(route, TOC_NUM),
+                     [Paragraph(name, TOC_TITLE), Paragraph(why, TOC_BLURB)]])
+        r = len(rows) - 1
+        cmds.append(("LINEBELOW", (0, r), (1, r), 0.3, colors.HexColor("#DCE6E9")))
+    t = Table(rows, colWidths=[24 * mm, (width_mm - 24.0) * mm])
+    t.setStyle(TableStyle(cmds + [
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 1), (-1, -1), 0), ("RIGHTPADDING", (0, 1), (0, -1), 3),
+        ("TOPPADDING", (0, 1), (-1, -1), 4.4), ("BOTTOMPADDING", (0, 1), (-1, -1), 4.4),
+    ]))
+    return t
+
+
+class DesignedContents(TableOfContents):
+    """Same page-number bookkeeping as reportlab's TOC, but our own layout."""
+
+    def wrap(self, availWidth, availHeight):
+        pages = {}
+        for level, text, page, *_ in (self._lastEntries or self._entries):
+            token = text.split()[0]
+            if token.lower() == "appendix":
+                token = text.split()[1]
+            pages[token] = page
+        col_w = (availWidth / mm - 4.0) / 2.0
+        left = [_toc_column(TOC_PARTS_LEFT, pages, col_w), Spacer(1, 6 * mm),
+                _toc_glance(col_w)]
+        right = [_toc_column(TOC_PARTS_RIGHT, pages, col_w), Spacer(1, 6 * mm),
+                 _toc_paths(col_w)]
+        self._table = Table([[left, right]],
+                            colWidths=[col_w * mm, col_w * mm], hAlign="LEFT")
+        self._table.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (0, 0), 4 * mm),
+            ("RIGHTPADDING", (1, 0), (1, 0), 0),
+            ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ]))
+        self.width, self.height = self._table.wrapOn(self.canv, availWidth, availHeight)
+        return self.width, self.height
+
+
+contents = DesignedContents()
+contents.dotsMinLevel = 99
+toc_head = Table([[[Paragraph("Contents", S["toctitle"]),
+                    Paragraph("Six parts: the problem and the science, what we are given, how the agent works, "
+                              "how good each measurement is, what the results show, and what is still open.",
+                              st("tocsub", fontSize=9, leading=12.4, textColor=GREY))]]],
+                 colWidths=[172 * mm])
+toc_head.setStyle(TableStyle([
+    ("LINEBELOW", (0, 0), (-1, -1), 1.2, TEAL),
+    ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+    ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+]))
+story += [toc_head, Spacer(1, 5 * mm), contents, PageBreak()]
 
 # ============================ 1. EXECUTIVE SUMMARY ============================
 story += [
@@ -418,7 +584,7 @@ story += [
     P("E. Evaluation with repeats and uncertainty", "h2"),
     P("A single run can be lucky or unlucky. Serious evaluation <b>repeats</b> the experiment with "
       "different random <b>seeds</b> and reports not just an average but an <b>uncertainty range</b> "
-      "(a confidence interval), so you know whether a difference is real or noise (Section 17)."),
+      "(a confidence interval), so you know whether a difference is real or noise (Section 19)."),
     jargon("seed",
            "Computers make \u201crandom\u201d choices from a starting number called a <b>seed</b>. Fixing "
            "the seed makes a run repeatable; changing it gives an independent repeat of the "
@@ -535,7 +701,7 @@ story += [
       "catalyst size is between 0.848 and 0.852. The catalyst size alone therefore predicts where the main population "
       "sits to within half a per cent. A rule this exact is unusual in real chemistry, and it is almost certainly built "
       "into the program that generated the specimens. Learning it from the training set is legitimate, but real reactor "
-      "logs would follow it far less closely. Section 18 returns to this caveat."),
+      "logs would follow it far less closely. Section 20 returns to this caveat."),
     P("The right panel shows the risk. The training specimens were grown at up to 933 \u00b0C, but 18 of the 25 "
       "evaluation specimens were grown hotter, up to 1,090 \u00b0C. A model that learns how diameter depends on "
       "temperature from the training set must extrapolate to most of the evaluation set. This is why the earlier, "
@@ -615,7 +781,7 @@ story += [
            ["2. Target", "Shift the view onto a target and take a high-magnification frame, with settings chosen "
             "from the current estimate.", "Section 10"],
            ["3. Measure", "Find wall bands, read inner and outer diameters (outer = wall edge next to the Fresnel "
-            "fringe), check straight/FFT/suspended, and score confidence.", "Sections 11 and 15b"],
+            "fringe), check straight/FFT/suspended, and score confidence.", "Sections 11 and 16"],
            ["4. Update", "Fold the new diameters into the distribution estimate.", "Section 12"],
            ["5. Stop?", "End the run if the estimate has stopped changing; otherwise return to stage 1 or 2.",
             "Section 13"]],
@@ -676,7 +842,7 @@ story += [
 story += [
     P("9 &nbsp; Step 1: the starting estimate from the reactor log", "h1"),
     P("Before taking any frame, the agent predicts the whole diameter distribution from the four reactor values. This "
-      "prediction costs no instrument time, and Section 16 shows that it is responsible for most of the agent's accuracy. "
+      "prediction costs no instrument time, and Section 18 shows that it is responsible for most of the agent's accuracy. "
       "This section explains why a recipe can predict diameters at all, why the earlier model failed, how the new model is "
       "built and fitted, and where it still goes wrong."),
     P("Why a recipe can predict diameter", "h2"),
@@ -772,7 +938,7 @@ story += [
     P("Why a survey is needed", "h2"),
     P("A balanced high-magnification frame covers 64 by 64 nm. A survey frame covers 1,280 by 1,280 nm, which is 400 times "
       "the area. Tubes are long but thin and sparsely spread over the film, so a blind high-magnification shot usually lands "
-      "on empty film. That is why the fixed-grid baseline, which never surveys, almost never finds a tube (Section 16), while a "
+      "on empty film. That is why the fixed-grid baseline, which never surveys, almost never finds a tube (Section 18), while a "
       "survey frame often has one or more tubes in view."),
     P("Where the agent surveys", "h2"),
     P("Survey positions come from a 5 by 5 grid with 1.45 micrometres between points. The agent starts at the grid point "
@@ -847,9 +1013,9 @@ story += [
     callout("Note on the detector described in this section",
             "The algorithm in this section is the <b>legacy</b> paired-fringe detector, retained for comparison and "
             "available with <i>--detector legacy</i>. The current default is the literature protocol described in "
-            "Section 15b: it reads the outer wall edge next to the bright Fresnel fringe at Scherzer defocus, records "
-            "inner and outermost-minima diameters separately, and adds straight, FFT and suspended checks. Sections 15b, "
-            "16 and 17 use the new protocol numbers.", bg=GREEN, border=TEAL),
+            "Section 16: it reads the outer wall edge next to the bright Fresnel fringe at Scherzer defocus, records "
+            "inner and outermost-minima diameters separately, and adds straight, FFT and suspended checks. Sections 16, "
+            "18 and 19 use the new protocol numbers.", bg=GREEN, border=TEAL),
     P("Why two lines", "h2"),
     P("An electron passing through the middle of a hollow tube crosses only two thin layers of carbon, one at the top and one "
       "at the bottom. An electron passing near either edge travels along a wall for a long way and is scattered much more. Each "
@@ -903,7 +1069,7 @@ story += [
     P("The run produced 76 detections on 18 specimens; 37 of them, on 12 specimens, were confident enough to use. Confidence "
       "rises strongly with visible length (correlation 0.66). Only 19% of segments shorter than 12 nm pass, against 82% of "
       "segments of 20 nm or more. Most used detections (22 of 37) are below 5 nm, but a cluster of long, high-confidence wide "
-      "tubes between 7 and 18 nm is what moved the hard wide specimens in Section 16."),
+      "tubes between 7 and 18 nm is what moved the hard wide specimens in Section 18."),
     P("Two consequences follow. A short glimpse of a tube is usually discarded, so a tube that crosses only a corner of the "
       "frame contributes nothing. Confidence also measures how clearly the walls were seen, not whether the diameter is "
       "correct: a long, clear wide tube is trusted highly even though wide tubes are the ones most under-read (Section 15)."),
@@ -954,7 +1120,7 @@ story += [
       "evidence is combined is a design choice with real consequences: it decides whether a "
       "handful of noisy measurements can overturn a good starting estimate. This section explains "
       "the two rules that were compared, why the second one was built, and what the comparison "
-      "later showed (Sections 16 and 17)."),
+      "later showed (Sections 18 and 19)."),
     P("What goes in and what comes out", "h2"),
     P("The input is a list of detections, each with a diameter in nanometres and a confidence "
       "between 0 and 1, plus the prior. The output is an updated distribution of the same form. "
@@ -979,7 +1145,7 @@ story += [
       "not tied to what the detector can actually tell. Once a tube is added, it can move the upper "
       "part of the curve as far as its weight allows, whatever the recipe says about the main "
       "population. With only a few tubes per specimen, one or two wide tubes can shift the upper half "
-      "of the answer. Section 16 shows this on specimen S15."),
+      "of the answer. Section 18 shows this on specimen S15."),
     P("Method B: update only what images can reveal", "h2"),
     P("The second rule starts from what the reactor recipe already tells us. The recipe fixes the "
       "position of the main population: its median is about 0.85 times the catalyst particle size. "
@@ -1009,7 +1175,7 @@ story += [
       "The cost is that the method cannot discover that the recipe is wrong about where the main "
       "population sits. If real reactor logs follow the rule less closely than the simulated ones do, "
       "Method B inherits the error, whereas Method A would at least let the data move the peak. This "
-      "trade-off is revisited in Section 18."),
+      "trade-off is revisited in Section 20."),
     P("What the distributions look like in practice", "h2"),
     P("The figure below shows the stored curves for the three evaluation specimens where the earlier "
       "imaging gained most. These curves come from the archived organiser run, which used the earlier "
@@ -1042,7 +1208,7 @@ story += [
     P("The comparison keeps everything else identical: the same specimens, the same random seeds, the "
       "same fields and the same stopping rule. Only the update rule changes. Each run therefore tests one "
       "question, namely whether the way measurements are folded in changes the outcome. It does, and how "
-      "large and how reliable that difference is forms the subject of Sections 16 and 17."),
+      "large and how reliable that difference is forms the subject of Sections 18 and 19."),
 ]
 
 # ============================ 13. STOP ============================
@@ -1080,10 +1246,10 @@ story += [
       "16 seconds per specimen, or 43%."),
     P("Not every run reaches the budget. In the three-seed run the number of recorded frames drops from 250 in "
       "the first five seconds to 93 in the window from 20 to 25 seconds. Far fewer runs were still going after "
-      "20 seconds, which is the stop rule doing its job. Section 17 explains why this also makes the time curves "
+      "20 seconds, which is the stop rule doing its job. Section 19 explains why this also makes the time curves "
       "harder to read."),
     P("Why the stopping rule matters for the claim", "h2"),
-    P("The time figures in Section 16 are only meaningful if the agent really stops when it should. A policy "
+    P("The time figures in Section 18 are only meaningful if the agent really stops when it should. A policy "
       "that always used the full budget would be just as accurate on average but would make the time comparison "
       "uninformative. The stopping rule is what turns the time column into an actual saving. It is also the "
       "part of the system most sensitive to real-data noise, because it depends on how many tubes are detected, "
@@ -1147,7 +1313,7 @@ story += [
       "project called the move from about 18 nm to about 70 nm a large improvement. That is true as a comparison "
       "between two fragment sizes, but both are far below the real lengths, so it must not be read as a length "
       "estimate. The natural next step is to join fragments that lie on the same line across overlapping frames, "
-      "and to use the censoring flags to bound length from below. Section 19 lists this as future work."),
+      "and to use the censoring flags to bound length from below. Section 21 lists this as future work."),
     Spacer(1, 3 * mm),
 ]
 
@@ -1265,11 +1431,11 @@ story += [
             "One tube in each of two specimens, one frame per defocus, both suspended over a hole. The search windows for "
             "the minimum and edge readings used the true radii, so those two columns show where the true walls fall in the "
             "image; they are not yet a blind measurement method. The full test across the 33 training specimens (99 frames) "
-            "is the step-3 validation of the literature protocol in Section 15b.", bg=AMBER, border=RUST),
+            "is the step-3 validation of the literature protocol in Section 16.", bg=AMBER, border=RUST),
     P("How the correction is used. The legacy agent applies a piecewise-linear correction with knots at 1, 3, 5 and 8 nm, "
       "stored in solution/results/width_calibration.json. The earlier single correction of about 1.6 nm was fitted only to "
       "tubes of 6 nm and above. The new correction was fitted on the same 33 training specimens used to measure the bias, so "
-      "it has not yet been tested on evaluation specimens. The literature protocol in Section 15b replaces that biased "
+      "it has not yet been tested on evaluation specimens. The literature protocol in Section 16 replaces that biased "
       "measurement rule for outer diameters."),
     P("The optics view: contrast transfer and the physics benchmark", "h2"),
     P("A TEM does not record the sample exactly as it is: the objective lens maps each level of fine detail through a "
@@ -1288,29 +1454,68 @@ story += [
       "interval for the average change is \u22120.056 nm with a range that includes zero, so the improvement is suggestive "
       "but not established. Most of the physics-layer gain comes from reweighting each detection by how likely that tube "
       "was to be seen at all."),
-    guide("How to read the physics benchmark", [
-        "Left panel: mean W1 for each variant, on the same archived detections. Lower is better. The first bar is the recipe "
-        "alone and the second is the earlier method. The two teal-coloured variants add the new physics layer.",
-        "Right panel: only the 12 specimens whose result changed. Orange is the earlier method and teal is the physics "
-        "version. The grey line joins each pair, so its length is the size of the change.",
-    ]),
 ]
 story += fig("09_physics_benchmark.png",
-             "Physics-layer offline benchmark on the archived detections: mean W1 by variant (left) and "
-             "per-specimen legacy against physics for the changed specimens (right).", width_mm=140)
+             "Physics-layer offline benchmark on the archived detections. Left: mean W1 by variant on the same "
+             "detections, lower is better; the first bar is the recipe alone, the second the earlier method, and the "
+             "two teal bars add the physics layer. Right: the 12 specimens whose result changed, earlier method in "
+             "orange against physics in teal.", width_mm=140)
 story += [
     P("Why the legacy detector mattered for the whole system", "h2"),
     P("The practical conclusion for the legacy detector is direct. Recall of about 12% means that most runs see only a handful of "
       "tubes. The median live run had two detections, with a range from zero to thirteen. A posterior built from two or three "
       "measurements can do only so much, so recall is the bottleneck of the whole system. The width correction improves the "
-      "accuracy of each detection, but it cannot add detections that were never made. Section 18 returns to this point."),
+      "accuracy of each detection, but it cannot add detections that were never made. Section 20 returns to this point."),
     Spacer(1, 3 * mm),
 ]
 
-# ============================ 15b. LITERATURE PROTOCOL ============================
+# ============================ 16. TWO DETECTORS + PROTOCOL ============================
 _v, _p = pv["legacy"], pv["protocol"]
 story += [
-    P("15b &nbsp; The literature protocol detector and its validation", "h1"),
+    P("16 &nbsp; Two ways to measure a diameter: our detector and the literature protocol", "h1"),
+    P("The project measured diameters in two quite different ways. The reasoning behind that change is worth "
+      "stating plainly, because it is the part of the work that mattered most."),
+    P("The thought process", "h2"),
+    P("<b>Approach 1 \u2014 read the measurement out of the image.</b> The first instinct was to treat this as an "
+      "image-processing problem and nothing else. A hollow tube in projection is a pair of dark parallel lines, so: find "
+      "long straight dark ridges, pair them up, fit the two strongest intensity minima with a parabola, and call the "
+      "spacing the diameter. This needs no microscopy knowledge, it runs in milliseconds, and it can be tuned directly "
+      "against whatever is in front of it. On the 99 validation frames it behaved well on the measures we were "
+      f"watching: {_v['detections']} detections, {100*_v['match_rate']:.0f}% of them matching a real tube, the highest "
+      "segment recall of anything we built."),
+    P("<b>Why we stopped trusting it.</b> The diameters were wrong, and wrong in a structured way: every outer diameter "
+      f"came out about {abs(_v['outer']['bias_nm']):.1f} nm too small, worse for wide tubes. The first response was a "
+      "patch \u2014 a piecewise width calibration fitted on the training specimens. That is a correction without a cause, "
+      "and corrections without causes do not transfer: they encode the specimens they were fitted on. So we ran the "
+      "defocus experiment in Section 15 to find the cause, and the cause was unambiguous. The two strongest minima on a "
+      "multi-walled tube are the <i>inner</i> walls, not the outer ones. The gap between what the detector read and what "
+      "we wanted was the wall stack thickness, which depends on how many walls a tube has \u2014 a quantity we do not "
+      "know in advance. No single calibration curve can fix that."),
+    P("<b>Approach 2 \u2014 follow the published measurement protocol.</b> Instead of inventing a rule, we implemented "
+      "the one microscopists use: image near Scherzer defocus so the wall contrast is interpretable, identify the dark "
+      "wall bands, take the outer diameter at the outer edge of each band next to the bright Fresnel fringe, take the "
+      "inner diameter from the minima spacing, and only accept a tube that passes quality checks (straight segment, "
+      "wall spacing confirmed in the FFT, suspended over a hole rather than lying on the support film). Every step has a "
+      "physical reason behind it, which is exactly the property the fitted calibration lacked."),
+    P("<b>What this cost, and why we kept both.</b> The protocol is stricter, so it finds fewer tubes "
+      f"({_p['matched']} matched against {_v['matched']}) and it is slightly worse on the thinnest tubes, where there is "
+      "no wall stack to get wrong. We therefore kept the legacy detector available with <i>--detector legacy</i> rather "
+      "than deleting it, and compared the two on the same frames instead of on separate runs \u2014 otherwise an "
+      "improvement in the detector could not be told apart from luck in which tubes each run happened to find."),
+    table(["", "Approach 1: our paired-fringe detector", "Approach 2: literature protocol"],
+          [["Core idea", "Find dark line pairs and measure the spacing between the strongest minima",
+            "Reproduce the published TEM recipe for nanotube outer diameter"],
+           ["What it actually reads", "The inner walls of a multi-walled tube",
+            "Outer wall edge beside the Fresnel fringe; inner walls recorded separately"],
+           ["Correction needed", "Piecewise width calibration fitted on training specimens",
+            "None \u2014 the rule targets the right feature"],
+           ["Strength", "Highest recall; simple; no optics assumptions",
+            f"Outer MAE {_p['outer']['mae_nm']:.2f} nm with bias removed; quality checks on every tube"],
+           ["Weakness", f"Outer bias {_v['outer']['bias_nm']:+.2f} nm that no single curve can remove",
+            "Fewer detections; needs controlled defocus; weaker below 2 nm"]],
+          [26, 73, 73]),
+    Spacer(1, 3 * mm),
+    P("The protocol in detail", "h2"),
     P("The legacy detector's width bias has a physical cause: it picks the two strongest dark fringes, and on a "
       "multiwall tube those are the <i>inner</i> walls. The new default protocol follows the published TEM "
       "practice for measuring nanotube outer diameters."),
@@ -1346,16 +1551,139 @@ story += [
             "This is an offline detector-accuracy test, not an end-to-end scoring run: ground truth is used to choose "
             "targets and to match detections. Segment recall counts every truth segment in the frame, including ones "
             "too faint, short or overlapped to measure. The suspended-check reference is calibrated on simulator vacuum "
-            "frames at 80 kV. Step 4 (Sections 16\u201317) is the end-to-end test, and it bundles the protocol detector "
+            "frames at 80 kV. Step 4 (Sections 18\u201319) is the end-to-end test, and it bundles the protocol detector "
             "with the Scherzer optics change against the stored legacy baseline.", bg=AMBER, border=RUST),
     Spacer(1, 3 * mm),
 ]
 
-# ============================ 16. RESULTS ============================
+# ============================ 17. IMAGING ARTIFACTS ============================
 story += [
-    P("16 &nbsp; Results", "h1"),
+    P("17 &nbsp; Imaging artifacts: what can go wrong in a frame", "h1"),
+    P("A diameter is only as good as the frame it came from. Four things routinely corrupt that frame in a real TEM, "
+      "and all four exist in the simulator. Rather than assume them, each was provoked deliberately: specimens were "
+      "imaged under conditions chosen to make the artifact appear, and the detector was run on every frame so the "
+      "damage could be read in nanometres instead of described in words."),
+    table(["Artifact", "What you see", "What it does to a diameter"],
+          [["Defocus and Fresnel fringes",
+            "Extra bright and dark lines parallel to the real walls, inside and outside them",
+            "Over- or under-reads, depending on which fringe pair is measured"],
+           ["Beam damage and contamination",
+            "Walls thin, break or brighten under dose; amorphous carbon builds up if the cold trap is off",
+            "The tube itself changes during the exposure, so the answer depends on when you look"],
+           ["Amorphous support film",
+            "Grainy \u201csalt-and-pepper\u201d background from the carbon film under the tube",
+            "Buries thin tubes entirely, so they are missing rather than mismeasured"],
+           ["Projection and tilt",
+            "Bundles overlap; a tilted tube drifts out of the focal plane along its length",
+            "Fragmented or absent measurements, and a focus gradient along one tube"]],
+          [40, 66, 66]),
+    Spacer(1, 3 * mm),
+    callout("How these runs were done",
+            "The simulator (temtwin, Cs = 1 mm) was run on evaluation specimens S1 and S3 with a 384 \u00d7 384 detector, "
+            "and apparent diameters were read by the legacy detector on every acquired frame, with truth taken from the "
+            "simulator's tube list. The damage and tilt series deliberately use 200 and 300 kV, which is <i>not</i> the "
+            "agent's operating point (80 kV, Scherzer defocus): the aim was to make each artifact visible, not to "
+            "reproduce a scoring run. Numbers below are therefore stress-test readings."),
+    P("Defocus and Fresnel fringes", "h2"),
+    P("Fringe spacing and contrast follow the objective defocus, so the fringe pair a detector locks onto is not "
+      "necessarily the true wall pair. The characteristic Fresnel length is 0.23, 0.39 and 0.46 nm at \u221265, "
+      "\u221242 and \u221228 nm defocus \u2014 under a nanometre, but comparable with the diameter of a single-walled "
+      "tube, which is why the error is fractional for thin tubes and modest for thick ones."),
+    table(["Defocus (nm)", "Legacy detector reads (nm)", "True outer diameter 5.69 nm"],
+          [["\u221220 to \u2212140 (six values)", "3.1 \u2013 3.8 across all six frames",
+            "Under-reads by about 2 nm \u2014 it is locked onto the inner fringe pair"],
+           ["+42 (overfocus)", "17.04 (confidence 0.52)",
+            "Contrast inverts into one broad dark band; roughly a 3\u00d7 over-read"]],
+          [40, 56, 76]),
+    Spacer(1, 2 * mm),
+    P("This is the same effect measured directly in Section 15 and it is why the protocol fixes the measurement "
+      "defocus at extended Scherzer and reads the outer band edge rather than the minimum. Overfocus is avoided "
+      "entirely: the contrast reversal there is not a small bias, it is a different measurement."),
+    P("Beam damage and contamination", "h2"),
+    P("Above the carbon knock-on threshold the electron beam removes atoms: walls thin, break and eventually collapse. "
+      "Separately, beam-induced contamination deposits amorphous carbon on whatever is illuminated, which thickens a "
+      "tube's apparent wall; a liquid-nitrogen cold trap slows this roughly tenfold."),
+    table(["Series on specimen S3 (~8 nm, three-walled)", "Dose", "Detector reads", "Noise \u03c3"],
+          [["300 kV, 2 s frames, 48 s total", "601 \u2192 14,412 e/\u00c5\u00b2",
+            "7.92 \u2192 8.05\u20138.08 nm (about +2%)", "56.5 \u2192 62.2"],
+           ["80 kV control, trap on, 96 s total", "24 \u2192 577 e/\u00c5\u00b2",
+            "8.0\u20138.1 nm, no trend", "10.4 \u2192 10.9"],
+           ["80 kV, trap off, 124 s total", "24 \u2192 1,129 e/\u00c5\u00b2",
+            "8.02\u20138.13 nm, no measurable shift", "10.9 \u2192 55.3"]],
+          [66, 38, 44, 24]),
+    Spacer(1, 2 * mm),
+    P("At 300 kV the walls visibly degrade over the series while the reported diameter drifts upward by about 2% and "
+      "the noise grows. At 80 kV, carbon knock-on is below the simulator's threshold, so that series is a clean control: "
+      "the diameter does not move over 96 s. With the cold trap off the background changes markedly but the diameter did "
+      "not shift measurably within the dose we could afford \u2014 a longer run would be needed to grow a measurable "
+      "carbon skin. The practical lesson is the same in all three cases: a diameter carries a timestamp. Imaging early, "
+      "keeping the dose low and staying at 80 kV is what the agent already does, for sample-efficiency reasons; the "
+      "damage measurements say it is also the accurate choice."),
+]
+story += fig("artifact_damage_series.png",
+             "Specimen S3, the same ~8 nm three-walled tube under exposure. Top: 300 kV, frames 1 to 24 (2\u201348 s "
+             "cumulative) \u2014 the walls thin and the noise rises. Middle: the 80 kV control with the cold trap on, "
+             "stable throughout. Bottom: 80 kV with the trap off, where contamination changes the background.",
+             width_mm=168, wide=True)
+story += [
+    P("The amorphous support film", "h2"),
+    P("The tube sits on a holey carbon film, and that film scatters electrons too. The result is a grainy background "
+      "whose fluctuations can be as large as the contrast of a thin tube's wall."),
+    table(["Frame", "Background noise", "Wall contrast-to-noise", "Detections"],
+          [["Demo micrograph: single-walled", "26.6% of background", "3.75", "4"],
+           ["Demo micrograph: few-walled", "38.7%", "2.59", "1"],
+           ["Demo micrograph: multi-walled", "25.9%", "3.87", "6"],
+           ["Simulated ~0.9 nm single-walled tube (80 kV, 4 s)", "8.3%", "2.61", "0"],
+           ["Simulated 5.7 nm multi-walled tube (200 kV, 4 s)", "5.0%", "2.58", "1"]],
+          [74, 34, 34, 30]),
+    Spacer(1, 2 * mm),
+    P("The decisive case is the last two rows: with comparable contrast-to-noise, the 0.9 nm tube produced no detection "
+      "at all while the 5.7 nm tube was found. Thin tubes are not measured badly, they are missing \u2014 which is "
+      "exactly the selection effect discussed in Sections 15 and 20, and the reason "
+      f"{agg['active_posterior']['zero_tube_runs']} of {agg['active_posterior']['n_runs']} protocol runs returned no "
+      "tube at all. The planned fix is to weight each detection by how likely that tube was to be seen, so that faint "
+      "thin tubes are not silently dropped from the distribution."),
+    P("Projection and tilt", "h2"),
+    P("Tubes in a bundle overlap in projection, so walls from different tubes land in the same column of the image. "
+      "Tilt is worse: part of the tube leaves the focal plane, so contrast changes along its own length."),
+    table(["Stage tilt", "Legacy detector output on the same tube", "Detections"],
+          [["0\u00b0", "3.44, 3.70, 3.80 nm \u2014 three consistent wall segments", "3"],
+           ["2.9\u00b0", "4.78, 2.38, 4.54, 2.44, 2.04, 2.40 nm \u2014 fragmented", "6"],
+           ["5.7\u00b0 and 11.5\u00b0", "nothing; the tube has faded into the background", "0"]],
+          [30, 112, 30]),
+    Spacer(1, 2 * mm),
+]
+story += fig("artifact_tilt_series.png",
+             "The same specimen-S1 tube at 0\u00b0, 3\u00b0, 6\u00b0 and 11\u00b0 of stage tilt (200 kV, \u221280 nm "
+             "defocus). By 6\u00b0 the tube has left the focal plane and is no longer measurable.",
+             width_mm=168, wide=True)
+story += [
+    P("A few degrees is enough to turn one clean tube into six wrong numbers, and a few more degrees is enough to lose "
+      "it entirely. The agent keeps the stage level and measures only straight, well-separated segments, so tilt is not "
+      "exercised in the scoring runs; the risk this measurement identifies is that a real instrument is never perfectly "
+      "level, and that partially visible tubes should be down-weighted rather than treated as complete measurements."),
+    callout("What the agent already does about these four artifacts",
+            "Defocus is fixed at extended Scherzer for every measurement frame and the outer band edge is read instead "
+            "of the minimum (Sections 15 and 16). Exposure is kept short and the default voltage is 80 kV, below the "
+            "knock-on threshold, so beam damage does not accumulate. Each detection carries a confidence and the "
+            "suspended-over-hole check, which is how support-film noise is kept out of the distribution. Overlapping "
+            "bundles are rejected by the straight-segment check. What is <i>not</i> yet handled is the selection effect "
+            "the film creates \u2014 thin tubes that are never detected \u2014 and tilt, which the runs assume away.",
+            bg=AMBER, border=RUST),
+    callout("Limits of this artifact study",
+            "One tube per condition and one frame per setting, with apparent diameters read by the legacy detector, so "
+            "the absolute values in these tables are detector outputs rather than ground truth. The knock-on and "
+            "contamination series use 200\u2013300 kV and the simulator's damage model, not the 80 kV operating point. "
+            "Runtime limited the total dose that could be simulated, so the contamination result is a lower bound.",
+            bg=AMBER, border=RUST),
+    Spacer(1, 2 * mm),
+]
+
+# ============================ 18. RESULTS ============================
+story += [
+    P("18 &nbsp; Results", "h1"),
     P("This section reports the results a reader needs to judge the agent. Each comparison is given with its size, its "
-      "uncertainty, and what it means. Section 17 explains how the uncertainties were calculated, and Section 18 discusses "
+      "uncertainty, and what it means. Section 19 explains how the uncertainties were calculated, and Section 20 discusses "
       "what the results do not show. All values are Wasserstein-1 distances in nanometres, so lower is better. Averages are "
       "over the 25 evaluation specimens, which were not used to build the prior."),
     P("The results at a glance", "h2"),
@@ -1397,7 +1725,7 @@ story += [
       "improvement must come from, and they are also where the imaging results below are most volatile."),
     P("Significance. This is the largest and most robust effect in the project. It does not depend on imaging statistics. It "
       "compares two starting estimates made without any microscope time, on the same specimens and with the same scoring. Its "
-      "main caveat is the one in Section 18: the rule that makes the estimate good is probably built into the simulator, so the "
+      "main caveat is the one in Section 20: the rule that makes the estimate good is probably built into the simulator, so the "
       "size of the gain on real reactor logs is unknown."),
     P("Result 2: blending measurements into the prior still makes the estimate worse", "h2"),
     P(f"The blend update (Method A) was run on three seeds with the protocol detector. Its average error is "
@@ -1481,18 +1809,18 @@ story += fig("02_per_specimen_w1.png",
              "Archived organiser run: final W1 for each specimen under the active, fixed and prior policies.", width_mm=150)
 story += [
     P("What the results say", "h2"),
-    callout("Summary of Section 16",
+    callout("Summary of Section 18",
             "The recipe estimate is the largest single improvement, and it costs no microscope time. With the literature protocol "
             "detector, the Bayesian update now lowers the mean error significantly from 0.437 to 0.383 nm (paired \u22120.054 nm, "
             "95% CI \u22120.111 to \u22120.012 nm), while the CDF blend (+0.090 nm) and fixed imaging (+0.312 nm) are significantly "
-            "worse than the recipe alone. The gain over the recipe is small: about 12% of its mean error. Section 17 explains how "
+            "worse than the recipe alone. The gain over the recipe is small: about 12% of its mean error. Section 19 explains how "
             "confident each of these statements can be.", bg=GREEN, border=TEAL),
     Spacer(1, 3 * mm),
 ]
 
 # ============================ 17. SIGNIFICANCE ============================
 story += [
-    P("17 &nbsp; Statistical significance: how sure are we?", "h1"),
+    P("19 &nbsp; Statistical significance: how sure are we?", "h1"),
     P("A result is significant when it is unlikely to have arisen by chance. Here chance has two sources: the agent's random "
       "choices, such as where to look and what image noise it sees, and the particular set of specimens chosen for the test. "
       "This section explains how each uncertainty was calculated, which differences survive it, and what the results can and "
@@ -1594,7 +1922,7 @@ story += [
 
 # ============================ 18. DISCUSSION ============================
 story += [
-    P("18 &nbsp; Discussion: principles, limitations and what they mean", "h1"),
+    P("20 &nbsp; Discussion: principles, limitations and what they mean", "h1"),
     P("The results point to three principles, and they leave several limitations that cannot be avoided. This section states both, so "
       "that the reader can judge how far each conclusion travels beyond these experiments."),
     P("Three principles the results support", "h2"),
@@ -1632,13 +1960,13 @@ story += [
     P("The conclusions would change if real reactor logs showed the recipe rule weakening, which would shrink the prior's advantage. They would also "
       "change if a strong fixed survey protocol matched the agent's time per unit of gain, or if a detector-only run at fixed legacy defocus did not "
       "reproduce the protocol gain. The width correction was fitted for the legacy detector; its interaction with the protocol detector should be "
-      "rechecked. Each of these is a specific prediction that can be checked, and the next steps in Section 19 are designed to check them."),
+      "rechecked. Each of these is a specific prediction that can be checked, and the next steps in Section 21 are designed to check them."),
     Spacer(1, 3 * mm),
 ]
 
 # ============================ 19. FUTURE WORK ============================
 story += [
-    P("19 &nbsp; Future work", "h1"),
+    P("21 &nbsp; Future work", "h1"),
     P("The results point clearly at where effort would pay off next, roughly in priority order:"),
     B("<b>A better tube-finder.</b> Raising segment recall above the protocol's 22% (and reducing the 24% of active runs "
       "that find no tube) would unlock far more measurements per frame and is the single highest-leverage improvement."),
@@ -1683,12 +2011,12 @@ faqs = [
      "simpler blend, and now also beats the recipe by a small but significant margin with the "
      "protocol detector."),
     ("Would this work on a real microscope?",
-     "The method is designed to transfer, and the simulator is realistic, but real instruments add "
-     "effects (drift, contamination, beam damage, noisier recipe logs) that would reduce "
-     "performance somewhat. Validating on real data or an encrypted test set is the natural next "
-     "step."),
+     "The method is designed to transfer, and Section 17 measures four of the effects that would get in the "
+     "way \u2014 defocus fringes, beam damage, support-film noise and tilt \u2014 inside the simulator. Real "
+     "instruments add more (drift, noisier recipe logs) and would reduce performance somewhat. Validating on real "
+     "data or an encrypted test set is the natural next step."),
 ]
-story += [P("20 &nbsp; Frequently asked questions", "h1")]
+story += [P("22 &nbsp; Frequently asked questions", "h1")]
 for q, a in faqs:
     story += [P(f"<b>Q. {q}</b>", "body"), P(f"A. {a}", "body")]
 
@@ -1716,7 +2044,7 @@ glossary = [
     ("Digital twin / simulator", "A faithful software copy of a physical system (here, the TEM)."),
     ("Training / evaluation split", "Tune on one set of specimens, judge on a separate unseen set."),
 ]
-story += [P("21 &nbsp; Glossary", "h1")]
+story += [P("23 &nbsp; Glossary", "h1")]
 for term, desc in glossary:
     story.append(Paragraph(f"<b>{term}.</b> {desc}", S["bullet"]))
 story += [
@@ -1769,7 +2097,7 @@ if _ms_rows:
     story += [side, Spacer(1, 4 * mm),
               P(f"Mean over all 25 specimens: prior {agg['prior']['mean_w1_nm']:.3f} nm, "
                 f"active Bayesian {agg['active_posterior']['mean_w1_nm']:.3f} nm (protocol detector, "
-                f"3 seeds). The paired intervals are in Section 17.", "small")]
+                f"3 seeds). The paired intervals are in Section 19.", "small")]
 
 # ============================ build ============================
 doc = ReportDoc(str(PDF), pagesize=A4,

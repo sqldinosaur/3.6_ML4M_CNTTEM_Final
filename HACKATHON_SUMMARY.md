@@ -240,7 +240,8 @@ One lucky run with 10 tubes could fool you. Bootstrap across 3 seeds shows (prot
 - [`README.md`](README.md) – Quick start
 - [`solution/README.md`](solution/README.md) – Agent, protocol and validation details
 - [`output/HACKATHON_2Page_Summary.pdf`](output/HACKATHON_2Page_Summary.pdf) – submission-ready 2-page summary
-- [`output/CNT_3_6_Full_Report.pdf`](output/CNT_3_6_Full_Report.pdf) – full report
+- [`output/CNT_3_6_Full_Report.pdf`](output/CNT_3_6_Full_Report.pdf) – full report (40 pages)
+- [`output/TEM_Twin_Artifacts_Report.pdf`](output/TEM_Twin_Artifacts_Report.pdf) – imaging-artifact study (defocus, beam damage, support film, tilt)
 - [`SETUP.md`](SETUP.md) – How to build simulator
 
 ---
