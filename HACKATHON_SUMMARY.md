@@ -5,7 +5,7 @@
 **Method:** Reactor-log prior + autonomous imaging agent  
 **Result (updated with the literature protocol detector):** the Bayesian imaging update now beats the prior significantly — mean W1 **0.383 nm** vs **0.437 nm** over 3 seeds × 25 specimens (paired difference −0.054 nm, 95% CI −0.111 to −0.012).
 
-**Read next (judges):** [2-page summary](output/HACKATHON_2Page_Summary.pdf) · [40-page full report](output/CNT_3_6_Full_Report.pdf) · [6-page protocol report](output/TEM_Diameter_Protocol_Report.pdf) · [6-page artifact study](output/TEM_Twin_Artifacts_Report.pdf) · [README](README.md) · [SETUP](SETUP.md)
+*This is the long-form write-up. For the quick version read the [2-page summary](output/HACKATHON_2Page_Summary.pdf).*
 
 ---
 
@@ -242,16 +242,11 @@ One lucky run with 10 tubes could fool you. Bootstrap across 3 seeds shows (prot
 - `output/results_data/detector_calibration.json` – legacy recall, bias, confidence
 
 **Documentation:**
-- [`README.md`](README.md) – Judge guide, headline results and repository map
-- [`solution/README.md`](solution/README.md) – Agent, protocol and validation details
-- [`output/HACKATHON_2Page_Summary.pdf`](output/HACKATHON_2Page_Summary.pdf) – submission-ready 2-page summary
-- [`output/CNT_3_6_Full_Report.pdf`](output/CNT_3_6_Full_Report.pdf) – full report (40 pages), including both detector approaches (Section 16) and imaging artifacts (Section 17)
-- [`output/TEM_Diameter_Protocol_Report.pdf`](output/TEM_Diameter_Protocol_Report.pdf) – protocol and validation report (6 pages)
-- [`output/TEM_Twin_Artifacts_Report.pdf`](output/TEM_Twin_Artifacts_Report.pdf) – imaging-artifact study (6 pages: defocus, beam damage, support film, tilt)
-- [`output/CNT_3_6_Explanation_and_Improvements.pdf`](output/CNT_3_6_Explanation_and_Improvements.pdf) – technical guide on the earlier baseline
-- [`docs/PHYSICS.md`](docs/PHYSICS.md), [`docs/FRINGE_AND_WEIGHTING.md`](docs/FRINGE_AND_WEIGHTING.md) – physics and weighting notes
-- [`archive_code/README.md`](archive_code/README.md) – report builders and reproducibility scripts
-- [`SETUP.md`](SETUP.md) – How to build simulator and reproduce results
+- [`output/HACKATHON_2Page_Summary.pdf`](output/HACKATHON_2Page_Summary.pdf) – 2-page summary (start here)
+- [`output/CNT_3_6_Full_Report.pdf`](output/CNT_3_6_Full_Report.pdf) – full report, 40 pages
+- [`SETUP.md`](SETUP.md) – build the simulator, run on your own dataset
+- [`solution/README.md`](solution/README.md) – agent, protocol and validation details
+- Also in `output/`: protocol report and imaging-artifact study; `docs/` holds the physics notes
 
 ---
 
