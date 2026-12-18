@@ -11,6 +11,9 @@ nbconvert
 ipykernel
 jupyter
 
+# Tests
+pytest
+
 # Report generation
 Markdown
 reportlab

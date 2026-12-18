@@ -82,7 +82,7 @@ def main():
                 if policy == "prior":
                     rows.append({"specimen": path.stem, "seed": seed, "config": cname,
                                  "w1_nm": w1(prior, target), "time_s": 0.0, "frames": 0,
-                                 "tubes": 0, "detection_fields": 0})
+                                 "tubes": 0, "detection_frames": 0})
                     curves[cname].append((0.0, w1(prior, target)))
                     continue
                 scope, _ = A.open_specimen(path, args.pixels, seed)

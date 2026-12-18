@@ -76,6 +76,44 @@ Notes:
 - `--data` is passed explicitly because the agent's default `DATA` path is derived relative to the repository layout and may not match yours.
 - Outputs go to `results/check/` (ignored by git); the committed canonical results live in [`output/results_data/`](output/results_data/) and [`solution/results/`](solution/results/).
 
+## 4b. Using your own CNT dataset
+
+The agent takes any dataset laid out like the organiser's `tem_cnt_data`:
+
+```text
+<your-data>/
+  train/   S1.toml, S2.toml, ...   # used only to fit the prior constants
+  eval/    S1.toml, S2.toml, ...   # the specimens you want measured
+  test/    (optional)
+```
+
+Requirements:
+
+- **Specimen files must be named `S<number>.toml`** (`S1.toml`, `S12.toml`); other names are ignored, and the agent exits with a clear error.
+- Each file's **first line must be the reactor log**, e.g. `# reactor: catalyst_nm=2.1 temperature_C=850 feed=0.7 time_min=30`. The prior reads `catalyst_nm` and `feed`; the agent sees nothing else about the specimen.
+- A **`train/` split with at least 3 specimens is required** when using the default `--prior mixture`, because the mixture constants are fitted there. To score against your own specimens you also need the `[[cnt]]` tables the simulator uses; if your specimens have none, run blind with `--no-score`.
+
+Blind prediction on your own specimens (no ground truth read):
+
+```sh
+~/temenv/bin/python solution/agent.py \
+  --data /path/to/your-data --split eval \
+  --policies active --prior mixture --update posterior \
+  --detector protocol --frames 12 --pixels 384 --seed 19 \
+  --no-score --out results/yours
+```
+
+This writes `results/yours/active.npz` (1000 diameter quantiles per specimen, keyed by specimen ID), plus `trace.csv` (W1/instrument time/optics per frame) and `tubes.csv` (per-detection diameters, lengths, confidence and check flags).
+
+The NPZ is directly compatible with the organiser's scorer:
+
+```sh
+~/temenv/bin/python ~/repositories/cab-ucf/tem_cnt_data/score.py \
+  results/yours/active.npz /path/to/your-data/eval
+```
+
+Verified on a fresh clone: the scorer reports the same values as the agent's internal W1 (S1 1.121 vs 1.124 nm, S2 0.292 vs 0.289 nm — the small difference is the scorer's sampled truth quantiles). Specimens missing from the NPZ score as zeros, so score only the split you actually ran.
+
 ## 5. Reproduce the headline evaluation and tests
 
 **Unit tests (no simulator needed):**

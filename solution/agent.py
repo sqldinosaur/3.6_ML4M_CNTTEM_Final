@@ -270,7 +270,15 @@ def main():
     args = parser.parse_args()
     if args.frames < 1 or args.pixels < 64:
         parser.error("use at least one frame and 64 detector pixels")
-    paths = sorted((args.data / args.split).glob("S*.toml"), key=lambda p: int(p.stem[1:]))
+    split_dir = args.data / args.split
+    if not split_dir.is_dir():
+        parser.error(f"no such dataset split: {split_dir}\n"
+                     f"pass --data pointing at a dataset directory that contains "
+                     f"train/ and {args.split}/ with S*.toml specimen files")
+    paths = sorted(split_dir.glob("S*.toml"), key=lambda p: int(p.stem[1:]))
+    if not paths:
+        parser.error(f"no S*.toml specimens in {split_dir} "
+                     f"(specimen files must be named S<number>.toml, e.g. S1.toml)")
     if args.samples:
         paths = [p for p in paths if p.stem in args.samples]
         missing = set(args.samples) - {p.stem for p in paths}
